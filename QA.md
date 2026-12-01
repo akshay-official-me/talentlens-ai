@@ -40,3 +40,30 @@ Screenshots in `docs/design-review/qa-{1280,360}-{light,dark}-{1-home,2-results,
 
 ## Not verified
 Live BYOK with a real provider key (mocked only); Firefox and WebKit on the live site (repo e2e passes Firefox locally per PROGRESS.md, not re-run live); the Print button output; screen reader use; reduced motion.
+
+---
+
+# Round 2: re-check of ffe4712 (live, 1 Dec 2026)
+
+## Verdict: FAIL on one new one-line regression. Both blocking fixes from round 1 PASS.
+## Design review: no generic AI look: PASS (unchanged; screenshots `docs/design-review/qa2-*`)
+
+## Blocking fix 1, blind-mode email leak: PASS
+- Live blind view: no `@example.test`, no name fragment, no initial, no phone, no age in page text or HTML for all 8 candidates (round 1: 4 of 8 leaked the domain, C-02 an initial).
+- Own-key mode (provider mocked): request body contains no name, email fragment or age (round 1 body had `m.[name]@example.test`). Quotes still match the resume (0 mismatches); invented quotes still score 0; key not stored.
+- Repo unit tests 24/24 (was 21).
+
+## Blocking fix 2, grammatical bias rewrites: PASS
+Applying all six fixes to the sample ad now reads: "we are a collaborative team and want someone comfortable with modern data tools who is a strong match with our stated team values. Our ideal skilled analyst is fluent in English, ideally someone at any career stage who can keep up with the pace." Grammatical. All six flags clear.
+
+## New defect (must fix, one line): duplicate React keys break the bias list when a rule matches more than once
+Flagging every match (the round 1 "should fix") works: the stress ad now shows 13 flags. But `src/components/job-panel.tsx:37` uses `key={f.ruleId}`, which is no longer unique. With two matches of one rule (e.g. "young and dynamic ... Young professionals"), after the first click the list goes stale: the fixed phrase stays listed, the list grows (8 to 10 buttons) and later buttons do nothing (reproduced 8 clicks in a row; ad text unchanged after the first). The sample ad (one match per rule) is unaffected, so the default demo path works.
+Fix: `key={`${f.ruleId}-${f.index}`}`. Add an e2e that pastes a repeated-phrase ad and fixes all flags.
+
+## Other results
+- Clean clone: lint clean, 24 unit tests, build OK, audit 0.
+- Repo e2e on live: 16/16 (axe and 44px at 1280 and 360, light and dark, saved and OS dark on load, no hydration error).
+- Lighthouse mobile, 3 runs: Performance 94 / 96 / 96, Accessibility 100, Best Practices 100, SEO 100, LCP 0.9 s, **CLS 0** (was 0.166).
+- CSP, X-Frame-Options DENY, nosniff on 3 of 3 curls (HTTP 200). Fonts load, no overflow at 360 and 1280, 0 console errors, no #418. Fairness maths, quote matching, gate and CSV safety re-run: unchanged and passing.
+- Design: same green and amber identity, screenshots at 1280 and 360, light and dark, three views each. Nothing regressed.
+- Not verified: live own-key mode with a real key, Firefox and WebKit on live, Print output, screen reader, reduced motion.
