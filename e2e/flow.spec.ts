@@ -40,6 +40,18 @@ test("bias check flags the job ad and a one-click fix clears the flag", async ({
   await expect(page.locator("#jd")).toHaveValue(/skilled analyst/);
 });
 
+test("bias check: a repeated phrase is flagged each time and every fix button keeps working", async ({ page }) => {
+  await page.locator("#jd").fill("We need a young and dynamic lead. Young professionals at Young Systems; send a photo. Young, young.");
+  const list = page.getByRole("list", { name: "Biased wording found" }).getByRole("listitem");
+  const start = await list.count();
+  expect(start).toBeGreaterThanOrEqual(4);
+  for (let left = start; left > 0; left--) {
+    await expect(list).toHaveCount(left);
+    await list.first().getByRole("button").click();
+  }
+  await expect(page.getByRole("list", { name: "Biased wording found" })).toHaveCount(0);
+});
+
 test("changing requirements marks the screen stale; invalid requirements show an error", async ({ page }) => {
   await screen(page);
   await page.getByLabel("Requirement 1 name").fill("At least five years analysing data");

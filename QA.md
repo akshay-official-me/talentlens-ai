@@ -67,3 +67,22 @@ Fix: `key={`${f.ruleId}-${f.index}`}`. Add an e2e that pastes a repeated-phrase 
 - CSP, X-Frame-Options DENY, nosniff on 3 of 3 curls (HTTP 200). Fonts load, no overflow at 360 and 1280, 0 console errors, no #418. Fairness maths, quote matching, gate and CSV safety re-run: unchanged and passing.
 - Design: same green and amber identity, screenshots at 1280 and 360, light and dark, three views each. Nothing regressed.
 - Not verified: live own-key mode with a real key, Firefox and WebKit on live, Print output, screen reader, reduced motion.
+
+---
+
+# Round 3: re-check of a8d82fe (live, 1 Dec 2026)
+
+## Verdict: PASS (functional and design). Round 1 and round 2 blockers are all closed.
+## Design review: no generic AI look: PASS (unchanged since round 2; screenshots `docs/design-review/qa2-*`)
+
+## Duplicate-key fix: PASS
+Repeated-phrase ad, one fix click at a time on live: "We need a young and dynamic ninja. He will lead. Send a photo. Young professionals at Young Systems; use ninja-grade tools. Must be single." The flag list shrinks on every click, 8 -> 7 -> 6 -> 5 -> 4 -> 3 -> 2 -> 1 -> 0, and the ad text changes each time (before the fix the list stuck at 10 and nothing changed after click 1). Both "Young" matches and "ninja-grade" are flagged and fixable.
+- New e2e added: `e2e/flow.spec.ts` "bias check: a repeated phrase is flagged each time and every fix button keeps working" (fills a repeated-phrase ad, fixes the first flag until none are left, asserts the count drops by one each time).
+- Repo e2e against the live URL: **17/17** (axe and 44px at 1280 and 360, light and dark, both dark modes on load, no hydration error). Clean clone: lint clean, 24 unit tests.
+- CSP and 200 on 3 of 3 curls.
+
+## Low, cosmetic (not blocking)
+- Rewrites are phrase-level, so they can read oddly in unusual sentences: "ninja" becomes "collaborative skilled." in "a collaborative ninja"; "He will lead" becomes "they will lead" (lowercase at sentence start); removing "Send a photo." leaves ".."; "Young Systems" (a company name) is flagged. The sample ad and its six rewrites read correctly.
+
+## Not verified
+Live own-key mode with a real key, Firefox and WebKit on live, Print output, screen reader, reduced motion.
