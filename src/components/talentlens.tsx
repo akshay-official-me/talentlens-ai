@@ -22,7 +22,7 @@ const NONE: Decision = { status: "undecided", reason: "" };
 
 export function TalentLens() {
   const ai = useAISettings();
-  const seen = useSyncExternalStore(() => () => {}, readOnb, () => true);
+  const seen = useSyncExternalStore(() => () => {}, readOnb, () => false);
   const [override, setGuide] = useState<boolean | null>(null);
   const guide = override ?? !seen;
   const [jobText, setJobText] = useState(SAMPLE_JOB.text);

@@ -6,10 +6,10 @@ const EDU = /(university|college|bsc|msc|b\.?sc|m\.?sc|b\.?a\.|m\.?a\.|b\.?eng|d
  *  Work-history date ranges are kept (needed for experience), so this reduces but cannot remove every age signal. */
 export function redact(text: string, name: string): string {
   const tokens = name.split(/[\s-]+/).filter((t) => t.length >= 3).map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  let out = text;
+  // contact details first, so an email such as m.okafor@x goes whole before name tokens are replaced
+  let out = text.replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "[contact]");
   if (tokens.length) out = out.replace(new RegExp(`\\b(${tokens.join("|")})\\b`, "gi"), "[name]");
   out = out
-    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "[contact]")
     .replace(/\+?\(?\d[\d\s().-]{7,}\d/g, (m) => (m.replace(/\D/g, "").length >= 9 ? "[contact]" : m))
     .replace(/^.*\b(photo|headshot|photograph)\b.*$/gim, "[photo removed]")
     .replace(/\b(age|aged)\s*[:\-]?\s*\d{2}\b/gi, "[age removed]")

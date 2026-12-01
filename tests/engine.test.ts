@@ -61,7 +61,27 @@ describe("blind mode redaction", () => {
   });
 });
 
+describe("blind mode leaks no name fragment", () => {
+  it("removes every name part, email local part and initial for all candidates", () => {
+    for (const c of C) {
+      const out = redact(c.text, c.name);
+      for (const t of c.name.split(/[\s-]+/).filter((t) => t.length >= 2)) expect(out.toLowerCase(), c.id + " " + t).not.toContain(t.toLowerCase());
+      expect(out, c.id).not.toMatch(/@/);
+    }
+  });
+});
+
 describe("bias check on the job ad", () => {
+  it("one-click rewrites of all six give grammatical text", () => {
+    let t = SAMPLE_JOB.text;
+    for (let i = 0; i < 12 && findBias(t).length; i++) t = applyFix(t, findBias(t)[0]);
+    expect(findBias(t)).toEqual([]);
+    expect(t).toContain("we are a collaborative team and want someone comfortable with modern data tools who is a strong match with our stated team values.");
+    expect(t).toContain("Our ideal skilled analyst is fluent in English, ideally someone at any career stage who can keep up with the pace.");
+  });
+  it("flags every match of a rule, not only the first", () => {
+    expect(findBias("A ninja and a rockstar wanted.").filter((f) => f.ruleId === "rockstar")).toHaveLength(2);
+  });
   const flags = findBias(SAMPLE_JOB.text);
   it("finds the six planted phrases", () => {
     expect(flags.map((f) => f.ruleId).sort()).toEqual(["culture-fit", "digital-native", "native-speaker", "recent-grad", "rockstar", "young"]);
