@@ -1,0 +1,82 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Identity: "lens". Cool stone paper, deep pine ink, marigold only for attention. Dark mode is a designed night palette (mint on forest), not an inversion. */
+:root {
+  --background: #eef2ee;
+  --foreground: #0e1f19;
+  --muted: #e0e8e1;
+  --muted-foreground: #455750;
+  --card: #fafcf9;
+  --border: #c8d4cb;
+  --primary: #12453a;
+  --primary-foreground: #f3f8f4;
+  --accent: #965400;
+  --ring: #965400;
+  --ok-bg: #d3ebdd; --ok-fg: #0f4429;
+  --warn-bg: #f6e3b4; --warn-fg: #5c3f00;
+  --bad-bg: #f4d4d0; --bad-fg: #7d1b12;
+}
+.dark {
+  --background: #0a1410;
+  --foreground: #e6efe9;
+  --muted: #12201a;
+  --muted-foreground: #9db3a8;
+  --card: #0f1b17;
+  --border: #233a31;
+  --primary: #7fd6b2;
+  --primary-foreground: #0a1410;
+  --accent: #f2b04c;
+  --ring: #7fd6b2;
+  --ok-bg: #12352a; --ok-fg: #a6e6c4;
+  --warn-bg: #3b2d0c; --warn-fg: #f3d58a;
+  --bad-bg: #4a1d19; --bad-fg: #ffc1b8;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-card: var(--card);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-ring: var(--ring);
+  --font-sans: var(--font-sans-src), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono-src), ui-monospace, monospace;
+  --font-display: var(--font-display-src), Georgia, "Times New Roman", serif;
+}
+
+body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); font-size: 15px; line-height: 1.55; }
+h1, h2, .font-display { font-family: var(--font-display); letter-spacing: -0.015em; }
+mark.ev { background: var(--warn-bg); color: var(--warn-fg); border-radius: 3px; padding: 0 3px; }
+.redact { background: var(--foreground); color: transparent; border-radius: 2px; user-select: none; }
+.meter { height: 8px; border-radius: 999px; background: var(--muted); overflow: hidden; }
+.meter > span { display: block; height: 100%; background: var(--primary); transition: width 200ms ease-out; }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.badge { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
+.badge-ok { background: var(--ok-bg); color: var(--ok-fg); }
+.badge-warn { background: var(--warn-bg); color: var(--warn-fg); }
+.badge-bad { background: var(--bad-bg); color: var(--bad-fg); }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted-foreground); }
+.rise { animation: rise 220ms ease-out both; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.draw { stroke-dasharray: 120; stroke-dashoffset: 120; animation: draw 250ms ease-out 100ms forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } .draw { stroke-dashoffset: 0; } }
+@media print {
+  .no-print, header, footer, a[href="#main"] { display: none !important; }
+  body { background: #fff; color: #000; }
+  main { padding: 0 !important; max-width: none !important; }
+  .grid { display: block !important; }
+}
+.print-only { display: none; }
+@media print { .print-only { display: block; } .print-only h1 { font-size: 20px; } .print-only li { margin-bottom: 8px; } }
+/* Font variables are defined on <body> by next/font, so re-declare the stacks here where they resolve. */
+body {
+  --font-sans: var(--font-sans-src), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono-src), ui-monospace, monospace;
+}
+body { --font-display: var(--font-display-src), ui-sans-serif, system-ui, sans-serif; }
