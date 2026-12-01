@@ -1,0 +1,42 @@
+# QA report: talentlens-ai
+
+Reviewed commit **bc8a669**, live https://talentlens-ai-cy0.pages.dev, checked 1 Dec 2026 by QA & Security Engineer.
+
+## Verdict: FAIL (two small fixes, then it is a PASS)
+## Design review: no generic AI look: PASS
+
+## Must fix before shipping (both are small)
+1. **Blind mode leaks part of the email address (medium).** `src/lib/redact.ts`: the name replacement runs before the email replacement, so `priya.raghunathan@example.test` becomes `[name].[name]@example.test`, and the email pattern then no longer matches because `[` is not a word character. Result: the email domain stays visible for 4 of 8 candidates, and for C-02 the first initial too (`m.[name]@example.test`). The same text is sent to the provider in "Use my own key" mode (seen in the request body, mocked provider). Fix: run the `[\w.+-]+@...` and phone replacements first, then the name tokens; add a unit test that no `@` and no name fragment survives `redact()` for all 8 sample resumes.
+2. **One-click bias rewrites produce broken sentences (medium).** Applying all six fixes to the sample ad gives: "want a comfortable with modern data tools who is a great alignment with our stated team values ... is a fluent English communication, ideally a applicants at any career stage". For a bias tool the suggested fix must read correctly. Fix: rewrite each as a full replacement phrase that fits the grammar (e.g. "digital native" -> "someone who works confidently with modern data tools"; "culture fit" -> "strong match with our team values"; "native English speaker" -> "fluent English speaker"; "recent graduate" -> "candidate at any career stage"), or show a preview before applying.
+
+## Should fix (low)
+- Each bias rule flags only its first match (`RULES` + `exec`). A second "young", "ninja" or "single" in the same ad is not flagged until the first is fixed. Use a global match and list each hit.
+- CLS 0.166 on Lighthouse mobile (target under 0.1). Performance 89, Accessibility 100, Best Practices 100, SEO 100, LCP 0.9 s, TBT 210 ms. Reserve space for the hero illustration and the results column.
+- A junior with "2 years" scores "Partial evidence" on the "5+ years" requirement, which can read as generous. Consider "Not met" below half the minimum.
+- Dark mode checkbox ("I read the evidence...") is the native white box; style it. At 360px "Candidate C-01" wraps mid-token.
+
+## What passed (live, evidence)
+- Build from clean clone: lint clean, 21 unit tests, build OK, `npm audit` 0 vulnerabilities.
+- Repo e2e against the live URL: 16/16 (Chromium; includes axe and 44px targets at 1280 and 360, light and dark, saved-dark and OS-dark on load, no hydration error).
+- Demo mode: 8 candidates screened in under 1 s (0.85 s measured). Labelled "Keyword matcher (demo heuristic, not an AI model)" and deterministic.
+- Evidence quotes: every quoted line for all 8 candidates (45 quotes) is an exact substring of the resume shown, in blind and non-blind view; 0 mismatches. Requirements with no match show "No supporting line in the resume."
+- Blind mode on by default: no name, "Age", photo line, phone or graduation year in the page text or HTML for any candidate (education lines show `[year]`). Toggling it off shows names and ages. Only defect is item 1 above. Work-history dates stay visible and the UI says so.
+- Bias check: all 6 planted phrases flagged with a reason and a fix; a stress ad with 9 different patterns flagged all 9 categories. Fix buttons remove the flag.
+- Fairness maths: independently recomputed from the sample data (top 4 by score): gender 67% / 25% / 100%, ratios 67 / 25 / 100%; age 40% / 67%, ratios 60 / 100%. All match. After shortlisting other candidates the panel switches to "your shortlist" and recomputes correctly (33% / 75% / 0%, ratio 44% / 100% / 0%). Name-swap test shows max score change 0 and is scoped honestly to the keyword matcher. Small-sample caveat shown.
+- Human gate: export disabled with 8 undecided, then with no shortlist, no reviewer, no acknowledgement; each blocker is listed in text. Shortlist and "Not shortlisted" need a reason. CSV has shortlisted candidates only (5 of 9 in my run, "Hold" excluded), with reviewer, time, method and blind flag. Nobody is auto-rejected.
+- CSV injection: name `=HYPERLINK(...)`, reasons `=1+1`, `@SUM(A1)`, `-2+3`, `+cmd|x`, tab-led, and reviewer `=1+1` are all prefixed with `'`. Quotes doubled, newlines flattened, UTF-8 BOM present.
+- XSS: `<img onerror>`, `<script>`, `<svg onload>` in job ad, requirement label, candidate name and resume text render as text. 0 injected nodes, 0 dialogs, 0 external requests in demo mode.
+- BYOK (provider mocked, no real key): key never in localStorage, sessionStorage or cookies, field empty after reload. A model reply with invented quotes scored 0/100 (quotes not in the resume are dropped). A 401 shows "check your API key" with Try again. Header labels the method "quotes verified against the resume".
+- Time saved: titled "a labelled example", "assumptions, not measurements".
+- Empty state ("No screen yet"), empty job ad ("Add a job description (at least 20 characters)"), invalid requirements: clear messages.
+- CSP, X-Frame-Options DENY and nosniff present on 3 of 3 curls (all HTTP 200, no 522).
+- Fonts load (Bricolage Grotesque headings, Public Sans body, JetBrains Mono); no horizontal scroll at 360 or 1280; 0 console errors; no #418; dark applies on load from saved choice and from OS preference.
+
+## Design review: no generic AI look: PASS
+Screenshots in `docs/design-review/qa-{1280,360}-{light,dark}-{1-home,2-results,3-fairness-gate}.png`.
+- Distinct identity: deep green and amber on a pale sage ground, Bricolage Grotesque display type with a mono eyebrow, a custom resume-and-magnifier illustration. It differs from flowpilot-ai, insightboard-ai and researchteam-ai (serif editorial).
+- Reads as a product: evidence highlighted in the resume's own words, rank and score meter per candidate, real tables for fairness with status chips, and a gate that lists exactly what blocks export.
+- Light and dark are both designed (contrast holds), not inverted. Nits: the "Evidence found" chip touches the illustration border, the dark checkbox is unstyled.
+
+## Not verified
+Live BYOK with a real provider key (mocked only); Firefox and WebKit on the live site (repo e2e passes Firefox locally per PROGRESS.md, not re-run live); the Print button output; screen reader use; reduced motion.
