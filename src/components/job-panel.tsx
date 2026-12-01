@@ -34,7 +34,7 @@ export function JobPanel({ jobText, setJobText, reqs, setReqs, onChange }: {
             <p className="mt-1 text-xs text-muted-foreground">{flags.length} phrase{flags.length > 1 ? "s" : ""} could discourage qualified applicants. Fixes are suggestions; you choose.</p>
             <ul className="mt-2 space-y-2" aria-label="Biased wording found">
               {flags.map((f) => (
-                <li key={f.ruleId} className="rounded-md border border-border bg-muted/50 p-3 text-sm">
+                <li key={`${f.ruleId}-${f.index}`} className="rounded-md border border-border bg-muted/50 p-3 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="badge badge-warn">{f.category}</span>
                     <q className="font-medium">{f.phrase}</q>
