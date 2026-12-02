@@ -12,7 +12,7 @@ const FEATURES = [
   { icon: IconFlag, title: "Wording check on the job ad", body: "Flags phrases linked to age, gender, origin or family status, says why, and offers a rewrite where the sentence stays whole; otherwise it gives advice. Add your team's own phrases." },
   { icon: IconScale, title: "Fairness panel", body: "Compares shortlist rates between groups on the fictional sample people, with the four-fifths rule of thumb. It is a prompt to look closer, not proof either way." },
   { icon: IconCheck, title: "A person decides", body: "Shortlist and not-shortlisted decisions need a written reason. A decision is withdrawn if the resume, requirements, evidence or score behind it changes." },
-  { icon: IconLock, title: "Stays in your browser", body: "No account server. With your own AI key, the redacted resume and job ad go straight to the provider you pick; the key is held in memory only." },
+  { icon: IconLock, title: "Stays in your browser", body: "No account server. With your own AI key, you first see the exact text, can edit it, and confirm; only then does it go straight to the provider you pick. The key is held in memory only." },
 ];
 const STEPS = [["Write the role", "Job ad plus requirements with the words that would evidence them."], ["Add candidates", "Paste or upload text resumes, or use the fictional ones."], ["Screen and read", "A keyword matcher, or your own AI key. Overrule any verdict with a note."], ["Decide and sign off", "Then export CSV, print, or copy a names-off share link."]];
 
