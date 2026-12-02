@@ -1,6 +1,11 @@
 import type { Candidate } from "./types";
 
-const EDU = /(university|college|bsc|msc|\bb\.?sc|\bm\.?sc|\bb\.a\.|\bm\.a\.|\bb\.?eng|degree|graduat|class of|school|diploma|\bmba\b|bachelor|\bmasters\b|\bmaster(?:['’]s)? (?:of|in|degree))/i;
+/** Words that only appear for a qualification, and words that may just as well be a client, an employer or a project. */
+const QUALIFICATION = /(bsc|msc|\bb\.?sc|\bm\.?sc|\bb\.a\.|\bm\.a\.|\bb\.?eng|graduat(?:ed|ion)|class of|diploma|\bph\.?d\b|\bmba\b|bachelor|\bmasters\b|\bmaster(?:['’]s)? (?:of|in|degree))/i;
+const DEGREE = /\b[Dd]egree\b(?! +\p{Lu}\p{Ll})/u;
+const PLACE = /(university|college|school|\bgraduate\b)/i;
+const WORK = /\b(analyst|engineer|manager|developer|officer|coordinator|assistant|consultant|specialist|lead|director|intern|administrator|technician|supervisor|built|wrote|managed|led|ran|delivered|developed|worked|designed|created|supported)\b/i;
+const isEducation = (l: string) => QUALIFICATION.test(l) || DEGREE.test(l) || (PLACE.test(l) && !WORK.test(l));
 const SPECIAL: Record<string, string> = { ł: "l", ø: "o", đ: "d", ħ: "h", ß: "s", æ: "a", œ: "o", ı: "i", þ: "t", ð: "d" };
 
 const ASCII = /^[\x00-\x7f]*$/;
@@ -43,6 +48,9 @@ function otherNames(text: string, parts: Set<string>): string[] {
   const word = "\\p{Lu}[\\p{L}\\p{M}'’-]+";
   const out: string[] = [];
   for (const m of text.matchAll(new RegExp(`(${word}) *[("“‘'] *(${word}) *[)"”’'] *(${word})`, "gu"))) if (own(m[1]) || own(m[3])) out.push(m[2]);
+  // "Robert Smith (Bobby)" on a line of its own near the top, and "Goes by Bobby" at the start of a line or sentence
+  for (const line of topLines(text).slice(0, 5)) { const m = new RegExp(`^(${word}(?: +${word})+) *[("“] *(${word}) *[)"”]$`, "u").exec(line); if (m && own(m[1]) && !HEADING.test(m[2])) out.push(m[2]); }
+  for (const m of text.matchAll(new RegExp(`(?:^|[|;•·.(]) *(?:(?:I )?[Gg]oes? by|[Nn]ickname *:|[Cc]all me|[Kk]nown as) +(${word})`, "gmu"))) out.push(m[1]);
   for (const m of text.matchAll(new RegExp(`(?<!\\p{L})(?:[Nn][ée]e|[Mm]aiden name *:?) +(${word}(?: +${word})?)`, "gu"))) out.push(m[1]);
   for (const line of text.split("\n")) for (const m of line.matchAll(new RegExp(`(?:[Ff]ormerly|[Aa]lso known as|[Aa]\\.?k\\.?a\\.?|[Pp]referred name *:?) +(${word}(?: +${word})?)`, "gu"))) if (own(line.slice(0, m.index))) out.push(m[1]);
   return out;
@@ -99,20 +107,38 @@ const HIDDEN = /(\[(?:name|contact|photo removed|age removed|year|detail removed
 const outside = (text: string, f: (s: string) => string) => text.split(HIDDEN).map((p, i) => (i % 2 ? p : f(p))).join("");
 
 /** Bare domains that are products or libraries, not somebody's site. */
-const TECH = new Set(["socket.io", "asp.net", "ado.net", "vb.net", "ml.net", "draw.io", "fly.io", "quay.io", "redis.io", "crates.io", "readme.io", "character.ai", "otter.ai", "jasper.ai"]);
+const TECH = new Set(["system.io", "java.io", "system.net", "microsoft.net", "booking.com", "monday.com", "amazon.com", "amazon.co.uk", "hotels.com", "cars.com", "salesforce.com", "socket.io", "asp.net", "ado.net", "vb.net", "ml.net", "draw.io", "fly.io", "quay.io", "redis.io", "crates.io", "readme.io", "character.ai", "otter.ai", "jasper.ai"]);
 const TLD = "com|net|org|io|me|co|uk|de|se|ca|au|eu|dev|tech";
+/** Bare web addresses. The common endings count in any case; the rest only in all lower or all upper case, so that a
+ *  missing space ("done.It") is not taken for a country. */
+const ANY_CASE = "com|net|org|dev|tech|io";
+const ONE_CASE = "me|uk|ca|au|eu|co|ai|de|se|nl|fr|es|it|pl|ie|be|at|ch|dk|no|fi|pt|cz|ro|hu|gr|nz|za|design|studio|blog|online|info|xyz|app|site|page";
+const DOMAIN = new RegExp(String.raw`(?<![\p{L}\p{N}-]|[\p{L}\p{N}-]\.)[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.(?:${ANY_CASE}|${ONE_CASE})\b(?!\.\p{L})(?:\/[^\s<>"|,;]*)?`, "giu");
+const anyCase = new RegExp(`^(?:${ANY_CASE})$`, "i");
+function domain(m: string): string {
+  const host = m.split("/")[0], end = host.slice(host.lastIndexOf(".") + 1);
+  if (TECH.has(host.toLowerCase())) return m;
+  return anyCase.test(end) || end === end.toLowerCase() || host === host.toUpperCase() ? "[contact]" : m;
+}
+/** Account names after a label. "X" only counts at the start of a line or segment, where nothing else follows. */
+const HANDLE = /\b(linkedin|github|gitlab|twitter|instagram|facebook|tiktok|skype(?: *id)?|wechat(?: *id)?|weixin|whatsapp(?: *id)?|telegram|signal id|discord|snapchat|kakao(?:talk)?(?: *id)?|line id|portfolio|behance|dribbble)\b\s*(?:[:=]\s*|-\s+|\/)(?!\[)[^\s,;|]+/gi;
+const X_HANDLE = /(^|[|;•·])([ \t]*X *: *)(?:@[\w.]{2,}|[\w.]*[\d_.][\w.]*)(?=[ \t]*(?:$|[|,;•·]))/gm;
 const SPACED_EMAIL = new RegExp(String.raw`(?<![^\s<>()[\]{},;:"|])[^\s<>()[\]{},;:"|]+ *@ *[\p{L}\p{N}-]+(?: *\. *[\p{L}\p{N}-]+)*?(?: +\. *| *\. +)(?:${TLD})\b(?: *\. *[a-z]{2}\b)?`, "giu");
 const WORD_EMAIL = new RegExp(String.raw`(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+ +\(?at\)? +(?!(?:the|a|an|our|this)\b)[\p{L}\p{N}-]+(?: +\(?dot\)? +[\p{L}\p{N}-]+)*? +\(?dot\)? +(?:${TLD})\b(?: +\(?dot\)? +[a-z]{2}\b)?`, "giu");
 const PROVIDER_EMAIL = /(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+ +at +(?:gmail|googlemail|yahoo|outlook|hotmail|icloud|protonmail|proton|aol|gmx) *(?:\.| dot ) *[a-z]{2,3}\b/giu;
 const DAY = String.raw`(?:\d{1,2}[/.]){0,2}(?:19|20)\d{2}`;
 /** Dates and year ranges, which look like phone numbers to the rule below. */
 const DATES = new RegExp(String.raw`(?=\d)(?<![\d+][ ./()-]{0,2}|\d)(?:${DAY} *(?:-|to) *(?:${DAY}|\d{2}(?!\d))|(?:\d{1,2}[/.]){1,2}(?:19|20)\d{2})(?![./-]?\d)`, "g");
+/** Runs of years ("2012/2014/2016") and counted quantities ("100 000 000 rows") are not phone numbers either. */
+const NUMBERS = /(?<![\d+])(?:(?:19|20)\d{2}(?:\/(?:19|20)\d{2})+(?![\d/])|[1-9]\d{0,2}(?: \d{3}){2,}(?= +(?:rows|records|orders|users|items|units|events|lines|transactions|requests|messages|customers|parcels|shipments|pounds|euros|dollars|EUR|USD|GBP)\b))/g;
+const PHONE_LABEL = /((?:\b(?:phone|tel|telephone|mobile|mob|cell|whatsapp|ph|contact|call|fax)\b\.?|[📞☎📱📲✆]\uFE0F?) *(?:no\.?|number|me)? *[:|-]? *)(\+?\(?\d[\d ()./-]{5,}\d)/giu;
 const digits = (s: string) => s.replace(/\D/g, "").length;
 function phones(text: string): string {
   const held: string[] = [];
-  const safe = text.replace(DATES, (m) => String.fromCharCode(0xe000 + held.push(m) - 1));
+  const hold = (m: string) => String.fromCharCode(0xe000 + held.push(m) - 1);
+  const safe = text.replace(NUMBERS, hold).replace(DATES, hold);
   return safe
-    .replace(/\b((?:phone|tel|telephone|mobile|mob|cell|whatsapp|ph)\b\.? *(?:no\.?|number)? *[:|-]? *)(\+?\(?\d[\d ()./-]{5,}\d)/gi, (m, label, num) => (digits(num) >= 7 ? `${label}[contact]` : m))
+    .replace(PHONE_LABEL, (m, label, num) => (digits(num) >= 7 ? `${label}[contact]` : m))
     .replace(/\+?\(?\d[\d \t()./-]{7,}\d/g, (m) => (digits(m) >= 9 ? "[contact]" : m))
     .replace(/\d{3}-\d{4}(?<=(?:^|[|;,•·:])[ \t]*\d{3}-\d{4})(?=[ \t]*(?:$|[|;,•·]))/gm, "[contact]")
     .replace(/[\ue000-\uf8ff]/g, (c) => held[c.charCodeAt(0) - 0xe000] ?? c);
@@ -126,8 +152,9 @@ function identity(input: string, source: string, name: string): string {
     .replace(/(?<![^\s<>()[\]{},;:"|])[^\s<>()[\]{},;:"|]+\s*[([{]\s*at\s*[)\]}]\s*[^\s,;|]+(\s*[([{]\s*dot\s*[)\]}]\s*[^\s,;|]+)*/gi, "[contact]")
     .replace(/(?<![^\s<>()[\]{},;:"|])[^\s<>()[\]{},;:"|]*\s?@\s?[^\s<>()[\]{},;:"|]+\.\p{L}{2,}[^\s<>()[\]{},;"|]*/gu, "[contact]")
     .replace(/\b(?:https?:\/\/|www\.)[^\s<>"|]+/gi, "[contact]")
-    .replace(/(?<![\p{L}\p{N}-]|[\p{L}\p{N}-]\.)[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.(?:com|io|me|dev|net|org|uk|ca|au|eu|co|tech|ai|design|studio|blog|online|info|xyz|app|site|page)\b(?:\/[^\s<>"|,;]*)?/gu, (m) => (TECH.has(m.toLowerCase().replace(/\.$/, "")) ? m : "[contact]"))
-    .replace(/\b(linkedin|github|gitlab|twitter|instagram|skype|telegram|portfolio|behance)\b\s*(?:[:-]\s*|\/)(?!\[)[^\s,;|]+/gi, "$1: [contact]")
+    .replace(HANDLE, "$1: [contact]")
+    .replace(X_HANDLE, "$1$2[contact]")
+    .replace(DOMAIN, domain)
     .replace(/(?<![^\s,;|()])[^\s,;|()]*@[^\s,;|()]*/g, "[contact]"));
   const t = tokensFor(source, name);
   const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u1100-\u11ff]/u;
@@ -139,6 +166,7 @@ function identity(input: string, source: string, name: string): string {
   if (any.length) { const re = new RegExp(any.join("|"), "gu"); out = outside(out, (s) => replaceFolded(s, re, "[name]")); }
   if (/n[ée]e|maiden/i.test(out)) out = out.replace(/(?<! ) *(?:\( *)?(?<!\p{L})(?:n[ée]e|maiden name *:?) *\[name\](?: +\[name\])* *\)?/giu, "");
   return out
+    .replace(/\b((?:signed|signature|initials) *[:-] *)(?:\p{Lu}\. ?){1,4}(?!\p{L})/giu, "$1[name]")
     .replace(/(?<!\p{L})\p{Lu}\.\s*(?=\[name\])/gu, "")
     .replace(/(\[name\])(?:\s+\p{Lu}\.(?!\p{L}))+/gu, "$1");
 }
@@ -154,8 +182,27 @@ function addresses(text: string): string {
     .replace(/\b(?:AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC) \d{5}(?:-\d{4})?\b/g, "[address removed]");
 }
 
-const LABEL = /^\s*(?:[-*•]\s*)*(gender|sex|pronouns?|nationality|marital status|civil status|religion|ethnicity|race|date of birth|birth ?date|birthday|d\. ?o\. ?b\.?|dob|born(?= *[:=])|age)(?!\p{L}) *(?:[:=]|-(?= )|(?<= )-|$)/iu;
-const VALUE = /^\s*(female|male|woman|man|non-binary|married|single|divorced|widowed|unmarried|civil partnership)\s*$/i;
+/** A photo is a field or an attachment, never a word in a sentence: only segments that say nothing else are removed. */
+const PHOTO_FIELD = /^[\s*_\-•\[(<]*(?:(?:(?:profile |passport )?(?:photo(?:graph)?|headshot)|profile picture) *(?:[:=]|- )(?: *(?:attached|enclosed|see\b).*|(?: *\S+){0,4})|(?:(?:please )?see )?(?:my )?(?:(?:attached|enclosed) )?(?:profile |passport )?(?:photo(?:graph)?|headshot)(?: +(?:is +)?(?:attached|enclosed|included|below|above|(?:available )?(?:up)?on request|available))?)[\])>.*_\s]*$/i;
+const PHOTO_FILE = /!\[[^\]\n]*(?:photo|headshot|portrait)[^\]\n]*\]\([^)\n]*\)|(?<![\w.\/-])[\w.\/-]{0,80}?(?:photo|headshot|portrait|selfie)[\w-]{0,40}\.(?:jpe?g|png|gif|heic|webp|bmp|tiff?)\b/gi;
+function photos(line: string): string {
+  return line.split(/([|\t•;]|·)/).map((p, i) => (i % 2 || !PHOTO_FIELD.test(p) ? p : p.replace(/^(\s*(?:[-*] +)?)[\s\S]*?(\s*)$/, "$1[photo removed]$2"))).join("").replace(PHOTO_FILE, "[photo removed]");
+}
+
+/** Field names for personal details, in any case, with or without Markdown emphasis. */
+const FIELDS = "gender|sex|pronouns?|nationality|citizenship|marital status|civil status|religion|ethnicity|race|date of birth|birth ?date|birthday|birth ?year|year of birth|place of birth|y\\.?o\\.?b\\.?|d\\. ?o\\. ?b\\.?|dob|born(?= *[:=])|age|geburtsdatum|geburtsort|geschlecht|familienstand|staatsangeh(?:ö|oe)rigkeit|date de naissance|fecha de nacimiento";
+const LABEL = new RegExp(String.raw`^\s*(?:[-*•]\s+)*[*_]*(${FIELDS})(?!\p{L})[*_]* *(?:[:=][*_]*|-(?= )|(?<= )-|(?<=(?:birth ?year|year of birth) *)(?=\d)|$)`, "iu");
+const AGE_FIELD = /birth|born|geburt|naissance|nacimiento|y\.?o\.?b|d\.? ?o\.?b|^age$/i;
+const VALUE = /^\s*[*_]*(female|male|woman|man|non-binary|married|single|divorced|widowed|unmarried|civil partnership)[*_]*\s*$/i;
+const NATIONAL = /^\s*(?:[Dd]ual )?\p{Lu}\p{Ll}+(?:[ -]\p{Lu}\p{Ll}+)? (?:citizen|national|citizenship|nationality)\.?\s*$/u;
+const personal = (s: string) => VALUE.test(s) || NATIONAL.test(s);
+/** "Female, married, British citizen": two or more personal values in a short list are removed one by one. */
+function listed(seg: string): string {
+  const items = seg.split(/([,\/])/);
+  const values = items.filter((x, i) => !(i % 2));
+  if (values.length < 2 || values.filter(personal).length < 2 || values.some((x) => x.trim().split(/\s+/).length > 3)) return seg;
+  return items.map((x, i) => (!(i % 2) && personal(x) ? x.replace(/\S(?:[\s\S]*\S)?/, "[detail removed]") : x)).join("");
+}
 /** Personal details wherever they sit in a line: "Label: value", "Label | value", or a bare value between separators. */
 function details(line: string): string {
   const parts = line.split(/([|\t•·;])/);
@@ -164,10 +211,11 @@ function details(line: string): string {
     const seg = parts[i];
     if (!seg.trim()) continue;
     const m = LABEL.exec(seg);
-    const mark = m && /birth|born|d\.? ?o\.? ?b|^age$/i.test(m[1]) ? "[age removed]" : "[detail removed]";
+    const mark = m && AGE_FIELD.test(m[1]) ? "[age removed]" : "[detail removed]";
     if (swallow) { parts[i] = swallow; swallow = ""; }
     else if (m) { parts[i] = mark; if (!seg.slice(m[0].length).trim()) swallow = mark; }
-    else if (parts.length > 1 && VALUE.test(seg)) parts[i] = "[detail removed]";
+    else if (personal(seg)) parts[i] = "[detail removed]";
+    else parts[i] = listed(seg);
   }
   return parts.join("");
 }
@@ -185,7 +233,7 @@ function educationYears(lines: string[]): string[] {
     if (!t) return l;
     if (SCHOOL.test(t)) section = true;
     else if (OTHER_SECTION.test(t)) { section = false; carry = 0; }
-    if (EDU.test(l)) { carry = 2; return noYears(l); }
+    if (isEducation(l)) { carry = 2; return noYears(l); }
     const near = carry > 0;
     carry--;
     return section || (near && datesOnly(t)) ? noYears(l) : l;
@@ -193,14 +241,16 @@ function educationYears(lines: string[]): string[] {
 }
 function scrub(input: string, name: string): string {
   const out = addresses(identity(input, input, name))
-    .replace(/^.*\b(photo|headshot|photograph)\b.*$/gim, "[photo removed]")
-    .split("\n").map(details).join("\n")
+    .split("\n").map((l) => details(photos(l))).join("\n")
     .replace(/\((?:she|he|they)\s*\/\s*(?:her|him|them)\)/gi, "[detail removed]")
     .replace(/\b(age|aged) *[:-]? *\d{2}\b/gi, "[age removed]")
     .replace(/\b(date of birth|dob)\b *[:-]? *[\w ,/.-]{4,24}/gi, "[age removed]")
     .replace(/\bborn\b(?: *: *| +(?:on|in) +| +(?=\d))[\w ,/.-]{4,24}/gi, "[age removed]")
     .replace(/\b\d{2} *(?:- *)?(?:years?|yrs?)(?: *- *| +)old\b/gi, "[age removed]")
-    .replace(/\b\d{2} *y\/o\b/gi, "[age removed]");
+    .replace(/\b\d{2} *y\/o\b/gi, "[age removed]")
+    .replace(/\b\d{2} *(?:years?|yrs?) +of +age\b/gi, "[age removed]")
+    .replace(/\b(I(?: am|['’]m) +)\d{2}(?=[ \t]*(?:$|[.;!](?!\d)|,|(?:years?|yrs?) +old\b|and\b))/gm, "$1[age removed]")
+    .replace(/(?<![\p{L}.])b\. *(?:19|20)\d{2}\b/gu, "[age removed]");
   return educationYears(out.split("\n")).join("\n");
 }
 

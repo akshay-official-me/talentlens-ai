@@ -76,7 +76,7 @@ describe("QA 2: real evidence is left alone", () => {
 describe("redaction stays quick on awkward input", () => {
   it("handles resume-sized runs of one thing", () => {
     const start = performance.now();
-    for (const s of [" ".repeat(20000), "x".repeat(20000), "a.".repeat(10000), "1 ".repeat(10000), "Ab ".repeat(6600), "a at ".repeat(4000), "\n".repeat(20000), "- ".repeat(10000)]) redact(`a${s}b`, "Priya Raghunathan");
+    for (const s of [" ".repeat(20000), "x".repeat(20000), "a.".repeat(10000), "1 ".repeat(10000), "Ab ".repeat(6600), "a at ".repeat(4000), "\n".repeat(20000), "- ".repeat(10000), "female, ".repeat(2500), "/ ".repeat(10000), "Photo ".repeat(3300), "photo".repeat(4000), "a-".repeat(10000), "2012/".repeat(4000), "1 000 ".repeat(3300), "( ".repeat(10000), "I am ".repeat(4000), "* ".repeat(10000)]) redact(`a${s}b`, "Priya Raghunathan");
     expect(performance.now() - start).toBeLessThan(3000);
   });
 });

@@ -37,7 +37,7 @@ export async function screenLive(cfg: LLMConfig, jobText: string, reqs: Req[], c
 
 /** A request for interview questions, built only from redacted evidence. */
 export function guideMessages(reqs: Req[], items: ReqResult[], c: Pick<Candidate, "name" | "text">) {
-  const lines = reqs.map((r) => { const it = items.find((i) => i.reqId === r.id); return `- ${redactNames(r.label, [c])}: ${it?.verdict ?? "none"}${it?.quote ? `; resume line: "${redact(it.quote, c.name)}"` : ""}`; });
+  const lines = reqs.map((r) => { const it = items.find((i) => i.reqId === r.id); return `- ${redactNames(r.label, [c])}: ${it?.verdict ?? "none"}${it?.quote ? `; resume line: "${redactNames(redact(it.quote, c.name), [c])}"` : ""}`; });
   return [
     { role: "system" as const, content: "You help a human interviewer prepare. Write one fair, job-related question for each requirement that is partial or none, plus what a good answer would show. Never ask about age, family, health, nationality, religion or anything else unrelated to the job. Plain text." },
     { role: "user" as const, content: `Requirements and what the resume showed:\n${lines.join("\n")}` },
