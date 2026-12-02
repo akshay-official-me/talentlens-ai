@@ -1,38 +1,41 @@
 # TalentLens AI
 
-**Demo project.** An explainable resume screen for staffing agencies and HR talent leads. A person makes every decision; the tool only organises evidence.
+**Demo project.** A resume screening workspace for small hiring teams that shows its evidence. A person makes every decision; the tool only organises evidence.
 
-- Live demo: deployed by the Tech Lead after QA (URL in PROGRESS.md once published).
-- Everything in the sample is fictional and synthetic: the role (Senior Supply Chain Data Analyst at "Brightwell Freight Systems", via the invented "Harbourline Talent"), the eight resumes and their names. No real people, no real PII.
+- Live demo: https://talentlens-ai-cy0.pages.dev (one click opens a sample workspace; no sign-up, no key).
+- Everything in the sample is fictional: the agency, companies, people and resumes. The plans on the billing page are invented too; nothing is sold.
 
 ## What it does
-- **Fit score per requirement**, each with the exact resume line quoted as evidence and a one-line reason. Must-haves count double.
-- **Blind mode (on by default):** hides names, contact details, photo lines, age or birth date and graduation years, in the list, the evidence and the exported CSV.
-- **Bias check on the job ad:** 12 keyword rules (age, gender-coded, national origin, family status, appearance, disability, similarity bias) with one-click neutral rewrites.
-- **Fairness check on the sample set:** selection rates by gender and age band with the four-fifths rule, plus an identity test showing the keyword matcher's score does not change when names are swapped or identity details removed.
-- **Human decision gate:** every candidate needs *your* Shortlist / Hold / Not shortlisted. The tool never rejects anyone. Export needs all decisions, written reasons, your name and a confirmation.
-- **Shortlist CSV with reasons** (formula-injection safe) and a print view. A labelled **time-saved example** with editable assumptions.
-- Reviewer can override any requirement verdict; scores recompute and the edit is labelled.
+- **Roles:** create one from a job ad, set weighted requirements, add resumes, screen, compare candidates side by side.
+- **Evidence per requirement:** met, partly evidenced or not evidenced, with the resume line behind it. A reviewer can override any verdict.
+- **Blind review (on by default):** removes names, contact details, links, photo and age lines and years on education lines from screens, exports and anything sent to an AI provider.
+- **Job-ad wording check:** 12 built-in rules plus your team's own phrases, with a suggested rewrite you pick.
+- **Fairness panel:** selection rates by group with the four-fifths heuristic on fictional sample labels, and a name-swap check on the keyword matcher.
+- **Human gate:** each decision needs a written reason and is tied to the exact resume, requirements, evidence and score. If any of them changes, the decision and the sign-off are withdrawn.
+- **Signed shortlist:** CSV (formula-injection safe), print or PDF, and a names-off share link.
+- **Workspace pages:** overview, candidate pool, decision queue, analytics, activity, team roles, integrations, billing, settings with JSON backup. Light and dark, keyboard palette.
 
 ## Honest limits
-- **Demo mode is a keyword matcher, not an AI model.** It is deterministic and explainable, and it misses synonyms and context. It never pretends to be live generation.
-- **Live mode (bring your own key)** calls OpenAI, Anthropic or Gemini straight from your browser. The key lives in memory only, is never saved, logged or sent anywhere but the provider, and is cleared on reload. Quotes from the model are checked against the resume and ignored if they are not there. Live mode has only been tested with mocked replies.
-- Blind mode reduces bias risk but cannot remove every signal: work-history date ranges stay (needed for experience) and pronouns are not rewritten.
-- The fairness check on eight people is illustrative, not statistics, and the four-fifths rule is a heuristic, not legal advice. The group labels are sample audit fields, never used for scoring. Real hiring decisions may be regulated (for example NYC Local Law 144, the EU AI Act): this demo is not a compliance product.
-- Pasted resumes stay in your tab. In live mode they are sent to your chosen provider, so paste only fictional or consented resumes.
+- **Demo mode is a keyword matcher, not an AI model.** It is deterministic, and it misses synonyms and context. Read the quoted line, not just the score.
+- **Bring-your-own-key mode** calls OpenAI, Anthropic or Gemini from your browser. The key stays in memory only. It has been tested with mocked replies only, never with a real key.
+- **Redaction is pattern rules, not a guarantee.** Unusual formats can slip through, and work-history dates and pronouns stay. Check the preview before sending anything.
+- **No compliance or unbiased-hiring claim.** A few fictional people are not statistics, and the four-fifths rule is a heuristic, not legal advice. Hiring tools may be regulated where you are.
+- **Browser only.** Data lives in this browser's storage. Sign-in, team roles, API keys, integrations and billing are simulations, not security or working services.
+- A share link carries its own data (candidate IDs, scores, which requirements were met; no names, quotes or reasons). It stays readable after you reopen the role.
+- Use fictional or consented resumes only.
 
 ## Run it
 ```bash
-npm ci
+npm install --include=dev
 npm run dev        # http://localhost:3000
-npm run lint && npm test && npm run build && npm run e2e   # e2e serves out/ on port 4474
+npm run lint && npx tsc --noEmit && npm test && npm run build && npm run e2e   # e2e serves out/ on port 4474
+node scripts/hydration-check.mjs https://talentlens-ai-cy0.pages.dev 400 8
 ```
-Next.js 16 static export, React 19, TypeScript, Tailwind 4. Tests: Vitest (matcher, redaction, bias rules, fairness, CSV, live-reply validation) and Playwright in Chromium and Firefox, with axe-core (0 violations), 44px touch targets and no sideways scroll at 360px and 1280px, light and dark.
+Next.js 16 static export, React 19, TypeScript, Tailwind 4. Vitest covers the domain rules; Playwright runs in Chromium and Firefox, with axe, 44px target and sideways-scroll checks in Chromium.
 
 ## Deploy
-Static output in `out/`; `public/_headers` sets a strict CSP (connect-src limited to the three providers), X-Frame-Options DENY and more. Free tier of Cloudflare Pages is enough.
+Static output in `out/` on Cloudflare Pages (free tier). `public/_headers` sets a CSP that limits connections to this site and the three AI providers.
 
-## Design
-Own identity "lens": cool stone paper, deep pine ink and marigold for attention; mint on forest in dark mode. Bricolage Grotesque, Public Sans and JetBrains Mono, self-hosted via `next/font`. Custom SVG logo and hero.
+Competitor notes from public pages: [research/COMPETITORS.md](research/COMPETITORS.md). `QA.md` reviews the earlier single-page version.
 
 MIT licence. Built by Akshay Kumar, AI engineer.

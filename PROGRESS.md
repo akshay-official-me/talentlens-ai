@@ -1,5 +1,7 @@
 # PROGRESS: talentlens-ai (demo #5)
-Done: matcher, blind redaction, bias rules, fairness panel, human gate, CSV export, time-saved example, BYOK, tests, README.
-Gates (local): lint clean, 21 unit tests, build OK, e2e passing in Chromium and Firefox (axe Chromium-only).
-Next: QA (docs/design-review screenshots, written PASS), then Tech Lead pushes and deploys.
-Unverified: CLS fix (guide space reserved on first paint) not re-measured; live BYOK against a real provider key (mocked tests only); WebKit; Lighthouse.
+Done: upgraded to a multi-page workspace (landing, sign-in, overview, roles, role tabs, pool, queue, wording check, analytics, activity, team, integrations, billing, settings, share page). research/COMPETITORS.md, README.
+Live: https://talentlens-ai-cy0.pages.dev (Pages project talentlens-ai, branch main). talentlens-ai.pages.dev is NOT ours.
+Gates (local, 2 Dec 2026): lint, tsc, 62 unit, build, e2e 44 passed / 4 skipped (Firefox axe), npm audit 0.
+Decisions: browser-only (localStorage "talentlens:v2"); BYOK key in memory only; decisions tied to a fingerprint of content and score; landing is a client page (avoids React #418); font variables sit on <html>.
+Next: independent QA of the upgrade.
+Unverified: real AI provider call with a real key; Firefox axe; WebKit; Lighthouse; physical printing (print checked by emulation); redaction on real-world resume formats.
