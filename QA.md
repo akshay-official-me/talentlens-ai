@@ -1,4 +1,56 @@
-# QA report: talentlens-ai (upgraded workspace)
+# QA report: talentlens-ai (re-test)
+
+Reviewed commit **2389ee5** (app code bd75815), live https://talentlens-ai-cy0.pages.dev, checked 2 Dec 2026 by QA & Security Engineer.
+
+## Verdict: FAIL (all nine earlier must-fixes pass; two new, small must-fixes remain)
+## Design review: no generic AI look: PASS
+
+## Must fix
+1. **The photo rule deletes whole evidence lines (medium-high).** `src/lib/redact.ts`, `/^.*\b(photo|headshot|photograph)\b.*$/`. `Wrote SQL reports and Excel dashboards for 5 years for a photo sharing app` screens as **0 of 7 requirements**; the same line with "media sharing app" meets 2. Live, `Built a photo upload service with SQL` reaches the provider as `[photo removed]`. A photographer or photo-product engineer is scored unfairly. This was already in c982a9c and I missed it last round. Fix: remove only photo-attachment lines or segments (`Photo:`, `Photo attached`, `[photo]`, `headshot.jpg`, a segment that is only "photo"); keep sentences that mention photo or photograph. Add both sentences above as tests.
+2. **Redaction gaps that the README does not list (medium).** All below stay visible, in the unit probe; the starred ones were also seen in the live mocked provider request:
+   - `📞 555-0134`*, `Contact: 555 0134`
+   - `SUNNY.COM`*, `Sunny.Dev`, `sunny.nl`*, `sunny.fr/work`, `Skype ID: sunflower.92`*, `WeChat: …`, `X: …`
+   - `Birth year: 1990`*, `YOB: 1990`, `(b. 1990)`, `I am 34.`*, `34 years of age`, `Geburtsdatum: …`
+   - `Citizenship: British`*, `Female, married, British citizen`*, `Female / Married`, `Gender**: Female`
+   - `Robert Smith (Bobby)` keeps `(Bobby)` although it is beside the name; `Goes by Pia`; `Signed: P.R.`
+   - also unlisted over-hiding: `booking.com` > `[contact]`*, `100 000 000 rows` and `SQL Server 2012/2014/2016/2019` > `[contact]`, work years become `[year]` on a line that says "school" or "Degree Analytics"*
+   Fix (either per item): close the rule (cheap ones: 📞/☎/`Contact:` labels, case-insensitive domains plus common EU endings, Birth year/YOB/b./"years of age"/Citizenship, comma or slash personal lines, bracketed name after the full name), or add it to README "Known gaps" in plain words, including the over-hiding.
+
+## Re-test of the earlier nine (live unless said)
+| # | Earlier finding | Result |
+|---|---|---|
+| 1 | Redaction leaks | PASS: all 28 earlier cases hidden (unit); no candidate name in any mocked provider request or streamed text |
+| 2 | Tech names and year ranges erased | PASS (unit) |
+| 3 | Long line damaged after reload | PASS: 3,771-character line, quotes up to 599, identical after reload |
+| 4 | Undo on Clear draft | PASS: title and job ad return |
+| 5 | Undo after a later change | PASS: removed candidate returns with reason and notes; delete > undo restores pool, role, decision, notes; after a new screen, text returns and the decision is "undecided" (correct) |
+| 6 | Upload replaces typed resume | PASS: asks first; Esc keeps the text |
+| 7 | Broken wording fixes | PASS: 8 sample ads, no broken sentence; unsafe cases are advice only (unit) |
+| 8 | Silent storage failure | PASS: alert on role and settings, backup holds the unsaved reason, recovers, no overflow at 360px dark |
+| 9 | Streaming and confidence | PASS with mocked replies: text streams (names hidden); cut, dropped and 500 replies save nothing; cancel saves nothing; retry works; OpenAI, Anthropic and Gemini shapes stream and save; confidence labelled |
+
+## Upgrade from c982a9c saved data
+Data generated with the old code: two sets kept every decision, reason, note and the sign-off. A set whose saved quote had been over-redacted by the old bug loads as "damaged evidence" for that one line: its decision and the sign-off are withdrawn, reasons and notes stay. Fails safe; acceptable.
+
+## README limits: judgement
+Honest in tone ("not a guarantee", "check the preview", mocked AI only) and the listed gaps (nicknames elsewhere, other people's names, other address forms, unlabelled short numbers) are acceptable for a demo. Not complete: see must-fix 2.
+
+## Low (open, as the Developer said)
+Half-typed team invite lost on reload (not re-run); accessible-name mismatches (not re-run); unknown role id page has no h1 (confirmed); 404 has no main landmark (confirmed).
+
+## Regression and gates
+Clean clone: lint, tsc, 147/147 unit, build, `npm audit` 0. e2e 54 passed / 4 skipped locally and again against the live URL (includes axe, 44px targets and no sideways scroll, light and dark, 1280 and 360; damaged-data, sign-off, key, print guards). 30/30 JS chunks identical to live. 200 fresh dark landing loads: 0 page errors, 0 light flips. My live scripts: 0 page errors.
+
+## Design review reasons (PASS)
+Identity, type and spacing unchanged from the last round; the new streaming box, confidence line and storage warning use the same system with plain, specific copy. Screenshots: `docs/design-review/qa3-{1280,360}-{light,dark}-{1-overview,2-candidates,3-fairness,4-landing}.png`.
+
+## Not verified
+Real AI call with a real key, WebKit/Safari, Firefox axe (skipped by the suite), Lighthouse, physical printer, real PDF-extracted resumes, competitor research (not re-checked), secrets: only a pattern scan of the diff since c982a9c (nothing found), full history not re-scanned.
+
+---
+
+# Earlier report (upgraded workspace, commit c982a9c)
+
 
 Reviewed commit **c982a9c**, live https://talentlens-ai-cy0.pages.dev, checked 2 Dec 2026 by QA & Security Engineer, against PRODUCT-UPGRADE.md (Steps 2 and 3) and DESIGN-BAR.md.
 
