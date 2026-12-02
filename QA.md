@@ -1,4 +1,53 @@
-# QA report: talentlens-ai (re-test)
+# QA report: talentlens-ai (third round)
+
+Reviewed commit **2f0d4e5** (app code 47ca168), live https://talentlens-ai-cy0.pages.dev, checked 2 Dec 2026 by QA & Security Engineer.
+
+## Verdict: FAIL (both earlier blockers' listed cases pass; redaction still breaks the bar, including new regressions)
+## Design review: no generic AI look: PASS
+
+All fixes are in `src/lib/redact.ts`. "Live" = seen in the preview and in the mocked provider request on the live site; "unit" = same code, probed locally.
+Several of these were already in 2389ee5 and I missed them in earlier rounds; those marked NEW came with 47ca168.
+
+## Must fix
+1. **NEW: labelled WhatsApp numbers are now only half hidden (leak, regression).** Live: `WhatsApp: 07700 900 123` > `WhatsApp: [contact] 900 123`; `Phone / WhatsApp: 0412 345 678` > `[contact] 345 678`. Unit: `WhatsApp: 555 0134` > `[contact] 0134`; same for `Signal ID:`. 2389ee5 hid these whole (`Telegram: 070 123 45 67` was already half hidden). Cause: the account-name rule (`HANDLE`) eats the first digit group before the phone rules run. Fix: run the phone-label rule before `HANDLE`, or make `HANDLE` skip values starting with a digit, `+` or `(`.
+2. **Real work evidence is erased.**
+   - Live: `Validated date of birth fields in SQL and Excel for 5 years` > `Validated [age removed]for 5 years` (keyword matcher: SQL and Excel go from met to none). Same for `DOB records`; `born in the cloud migration` loses the next words. Fix: redact after `date of birth`/`DOB`/`born` only when a date follows.
+   - Live: `Ran GitHub/GitLab pipelines` > `Ran GitHub: [contact] pipelines` (a GitLab requirement goes to none). Unit: `LinkedIn/Facebook ad campaigns`, `Portfolio: 40 enterprise accounts`, `Portfolio - risk management`; NEW `Facebook - Ads Manager`. Fix: `/` is not a label separator; after `:` or `-` hide only account-shaped values (@, digit, _ or ., or a lone word ending the segment), and for `Portfolio` only links.
+   - Live, NEW: `warehouse (known as Snowflake) and tuned Snowflake costs` > both `Snowflake` become `[name]`. Fix: after `(` or `.`, require the person's own name beside "known as"/"call me"/"goes by".
+   - Live: `Data Engineer @ Booking.com` > `Data [contact]`. Fix: with spaces around `@`, do not treat a job title and employer as an email.
+3. **Common labelled personal details still reach the AI request.**
+   - Live: `LinkedIn profile: …`, `GitHub username: …` (unit: `LinkedIn URL:`, `Skype name:`, `Linked In:`). Fix: allow `profile|url|username|name|handle|id` after the service name.
+   - Live: `Current address: 14 Rue Victor Hugo, Lyon` (unit: `Residential`, `Permanent`, `Mailing address:`). The README says addresses are caught after an "Address:" label. Fix: allow those qualifiers.
+   - Live: `Nationality/Citizenship: British`, `Gender/Pronouns: she/her`, `Date of Birth (DD/MM/YYYY): 12/03/1990`. Unit: `Gender identity: Woman`, `Sexual orientation: …`, `Birth Date 12/03/1990`, `Nationality (dual): …`. Fix: allow combined and bracketed field labels and add these fields.
+   - Unit: `Cell #: 555 0134`, `Phone (mobile): 555 0134`, `Contact details: 555 0134`, and column layouts `Mobile<tab>555 0134`, `Nationality    British`, `Gender    Female` (common in text copied from PDFs). Fix: allow these label forms; treat a tab or 2+ spaces as the label separator.
+
+Add every line above to `tests/redact-classes.test.ts`, both directions. This is the third redaction round: if the Developer cannot close it, the Tech Lead should decide on scope (for example, let the reviewer edit the outgoing text), since the disclosure alone does not cover erased evidence or common labels.
+
+## Earlier blockers from 53ef8c6
+| Blocker | Result |
+|---|---|
+| Photo rule deletes evidence lines | PASS: both sentences reach the request intact (live), the "photo sharing app" line meets SQL; `Photo: attached (headshot.jpg)` removed |
+| Listed leaks and over-hiding | PASS for the listed cases (236 unit tests; `Citizenship:`, `Birth year:`, `SUNNY.COM` confirmed live). As classes: not complete, see 1 and 3 |
+
+## Other checks that hold
+- Exact outgoing text: matches the request for OpenAI, Anthropic and Gemini (live, mocked) and for interview questions (OpenAI shape); nothing sent before the click; opening it adds no horizontal overflow at 360 or 1280.
+- "Pattern-based, not exhaustive" shown in the README and beside the preview, blind switch and outgoing text. The README is candid, but item 3 makes its address-label line misleading, and its over-hiding list does not cover item 2.
+- Saved decisions: data made on a local 2389ee5 build loads on live with the same decisions, reasons and sign-off. c982a9c data: unchanged from last round (all kept, except the one old over-redacted quote, whose decision and sign-off are withdrawn, reason and notes kept: fails safe).
+- Gates: clean clone lint, 236/236 unit, build, `npm audit` 0; e2e 56 passed / 4 skipped locally and against live (axe, 44px targets, overflow, light and dark, damaged data, sign-off, key, print); 30/30 JS chunks identical to live; 0 page errors in my live scripts; head equals origin/main.
+- Secrets: pattern scan of full git history, nothing found; no env or key files ever committed.
+
+## Non-blocking (rare forms or disclosed)
+`aged 11 to 16`, `20 year old billing system`, `backlog age 30 days` lose the number; a bullet shaped like a field (`Gender: pay gap reporting…`, `Race - …`) is removed; `S3 2FA` read as a postcode, `365 Shared Drive` as a street; `@angular/core`, `logger.info`, `report.pl` (NEW), 10-digit counts read as contacts; `Call me Mondays` (NEW) hides "Mondays"; `sunflower at example.com` keeps "sunflower"; `.in` addresses and short `Photo: …` work entries (disclosed). AI mode lists one "Exact text" expander per candidate above the results, which will get long on big roles. Earlier lows not re-run: half-typed invite, accessible-name mismatches, unknown-role h1, 404 main.
+
+## Design review reasons (PASS)
+Same identity, type and spacing; the new expanders and notes use the existing system with plain copy. Screenshots: `docs/design-review/qa4-{1280,360}-{light,dark}-outgoing.png`.
+
+## Not verified
+Real AI call with a real key, WebKit/Safari, Firefox axe (skipped), Lighthouse, physical printer, real PDF-extracted resumes, competitor research, repeated landing-load hydration check (not repeated this round).
+
+---
+
+# Earlier report (second round, commit 2389ee5)
 
 Reviewed commit **2389ee5** (app code bd75815), live https://talentlens-ai-cy0.pages.dev, checked 2 Dec 2026 by QA & Security Engineer.
 
