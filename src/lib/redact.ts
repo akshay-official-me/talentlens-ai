@@ -217,11 +217,18 @@ export function redact(input: string, name: string): string {
   return v;
 }
 
-const oneSpace = (s: string) => s.replace(/\s+/g, " ").trim();
+/** The form two pieces of resume text are compared in: spacing, dash style and compatibility characters do not count. */
+export const flatQuote = (s: string) => plain(s).replace(/\s+/g, " ").trim();
+/** Redacts already-saved text, leaving it untouched when nothing would be hidden: a restyled dash must not read as a changed result. */
+export function redactSaved(text: string, name: string): string {
+  const out = redact(text, name);
+  return flatQuote(out) === flatQuote(text) ? text : out;
+}
+
 /** A quote copied from the redacted resume stays exactly as it is (redacting a fragment again can read it differently); anything else is redacted. */
 export function redactQuote(quote: string, resume: string, name: string): string {
   const clean = redact(resume, name);
-  return clean.includes(quote) || oneSpace(clean).includes(oneSpace(quote)) ? quote : redact(quote, name);
+  return clean.includes(quote) || flatQuote(clean).includes(flatQuote(quote)) ? quote : redact(quote, name);
 }
 
 /** Removes every known person's name and any contact detail from free text such as a reviewer's reason or a job title.

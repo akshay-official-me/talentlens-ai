@@ -6,6 +6,7 @@ import { confidenceLabel } from "../src/lib/types";
 import * as A from "../src/lib/actions";
 import { DAMAGED, type State } from "../src/lib/db";
 import { applyFix, findBias } from "../src/lib/bias";
+import { redactSaved } from "../src/lib/redact";
 
 const fresh = () => A.signIn(A.loadState(null), "u-1").s;
 const reload = (s: State) => A.loadState(JSON.stringify(s));
@@ -37,6 +38,26 @@ function undoFirst(s: State, first: (s: State) => A.Result, later?: (s: State) =
   const cur = later ? run(after, later) : after;
   return A.undoChange(cur, s, after);
 }
+
+describe("upgrading from the previous version", () => {
+  it("results saved with long dashes and an ellipsis keep their decision and sign-off facts after loading", () => {
+    let s = run(fresh(), (x) => A.addCandidate(x, { name: "Zed Quill", text: "Wrote SQL reports 2018–2021 across depots…\nUsed Excel daily" }, R));
+    s = run(s, (x) => A.screenRole(x, R));
+    const id = s.roles[R].applicants.at(-1)!;
+    // the previous version kept the dash style and ellipsis exactly as typed
+    const hit = s.roles[R].run!.items[id].find((i) => /sql/i.test(i.quote))!;
+    hit.quote = "Wrote SQL reports 2018–2021 across depots…";
+    hit.why = "SQL reporting shown — 2018–2021.";
+    s = run(s, (x) => A.setReason(x, R, id, "Clear SQL evidence"));
+    s = run(s, (x) => A.decide(x, R, id, "shortlist"));
+    const back = reload(s);
+    expect(back.roles[R].decisions[id].status).toBe("shortlist");
+    expect(back.roles[R].run!.items[id].find((i) => i.reqId === hit.reqId)).toMatchObject({ quote: hit.quote, why: hit.why });
+  });
+  it("saved text that now needs hiding is still redacted", () => {
+    expect(redactSaved("Phone 020 7946 0958 — listed.", "Zed Quill")).not.toContain("7946");
+  });
+});
 
 describe("QA 4: undo on a draft", () => {
   it("brings a cleared role draft back", () => {

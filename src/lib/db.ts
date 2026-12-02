@@ -1,4 +1,4 @@
-import { redact, redactQuote } from "./redact";
+import { flatQuote, redact, redactQuote, redactSaved } from "./redact";
 import { asConfidence } from "./types";
 import { KEYWORDS, validateReqs } from "./score";
 import type { Candidate, Decision, Gender, Override, Req, ReqResult, ReqRow, Role, Run, Signoff, Status, Verdict, WordRule } from "./types";
@@ -91,11 +91,11 @@ function runReq(raw: unknown): Req | null {
 function result(raw: unknown, req: Req, who: Candidate, current: boolean): ReqResult {
   const r = obj(raw), by = r.by === "llm" ? "llm" as const : "heuristic" as const;
   const quote = typeof r.quote === "string" && r.quote.length <= MAX.quote ? redactQuote(r.quote, who.text, who.name) : null;
-  const flat = (s: string) => s.replace(/\s+/g, " ").toLowerCase();
+  const flat = (s: string) => flatQuote(s).toLowerCase();
   const ok = r.reqId === req.id && isVerdict(r.verdict) && quote !== null && typeof r.why === "string"
     && (r.verdict === "none" || (quote.trim() !== "" && (!current || flat(redact(who.text, who.name)).includes(flat(quote)))));
   if (!ok) return { reqId: req.id, verdict: "none", quote: "", why: DAMAGED, by };
-  return { reqId: req.id, verdict: r.verdict as Verdict, quote: r.verdict === "none" ? "" : quote, why: redact((r.why as string).slice(0, MAX.why), who.name), by, ...(r.verdict !== "none" && asConfidence(r.confidence) ? { confidence: asConfidence(r.confidence) } : {}) };
+  return { reqId: req.id, verdict: r.verdict as Verdict, quote: r.verdict === "none" ? "" : quote, why: redactSaved((r.why as string).slice(0, MAX.why), who.name), by, ...(r.verdict !== "none" && asConfidence(r.confidence) ? { confidence: asConfidence(r.confidence) } : {}) };
 }
 function run(raw: unknown, people: Record<string, Candidate>): Run | undefined {
   if (!isObj(raw) || typeof raw.jobText !== "string" || !optTime(raw.at)) return undefined;
