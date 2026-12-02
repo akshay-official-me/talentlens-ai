@@ -1,3 +1,54 @@
+# QA report: talentlens-ai (upgraded workspace)
+
+Reviewed commit **c982a9c**, live https://talentlens-ai-cy0.pages.dev, checked 2 Dec 2026 by QA & Security Engineer, against PRODUCT-UPGRADE.md (Steps 2 and 3) and DESIGN-BAR.md.
+
+## Verdict: FAIL
+## Design review: no generic AI look: PASS
+
+## Must fix (each reproduced)
+1. **Blind redaction leaks identity, on screen and to the AI provider (high).** `src/lib/redact.ts`. Live, uploaded .txt, mocked OpenAI request body contained: `+44 7700 900123` (non-breaking spaces), `D.O.B.: 12/03/1990`, `Gender – Female`, `at gmail dot com`. Also leaking through `redact()` + `buildMessages()`:
+   - phones with en-dash, non-breaking hyphen, thin space, `030/1234567`, 7-digit `555-0134`
+   - `sunflower92 at gmail dot com`, `sunflower92 @ gmail . com`, full-width `＠`
+   - `Birth date: …`, `Age – 34`, `34 yrs old`, `Gender | Female`, tab-separated, inline `Leeds | Female | Married | Nationality: …`
+   - `(née Lindqvist)`, `Robert (Bobby) Smith`, `Bobby Smith` under a "Curriculum Vitae" line, letter-spaced name, CJK name followed by 先生
+   - street address and postcode; `sunny.co` / `sunny.tech`; `'08` on a degree line; `2008 - 2011` on the line under the university
+   Fix: before matching, NFKC-normalise and map all `\p{Zs}` to space, `\p{Pd}` to `-`; accept `/` in phones and 7+ digits after Phone/Tel/Mobile; handle spaced and "at … dot" emails; match DOB/age/gender/marital/nationality with any separator and anywhere in a `|` line; strip address/postcode lines; remove bracketed or alternative names near the name (or block adding until the user confirms the preview); carry education context to the next lines. Add each case above as a test. Narrow the landing-page claim to what passes.
+2. **Redaction destroys real evidence (medium).** `socket.io` becomes `[contact]`; `Warehouse system 2015 - 2019 (3 sites)` becomes `Warehouse system [contact] sites)`; `Grew revenue 2018-2021 (35%)` becomes `Grew revenue [contact]%)`. Fix: exclude year ranges from the phone rule; require a path or known TLD context for bare domains, with an allow-list for tech names.
+3. **A resume with a long line loses its evidence after reload (high).** Paste or upload about 2,900 characters with no line break, screen, reload: 4 matched requirements show "saved evidence … damaged", score 0, any decision withdrawn (`docs/design-review/qa2-bug-long-resume-scores-0.png`). Cause: `score.ts` quotes the whole line; `db.ts result()` rejects quotes over `MAX.quote` (2000). Fix: split lines into sentences, or cut the quote to a real substring under 2000 at screen time; test save + reload.
+4. **"Undo" on a draft does nothing but says "Undone" (high).** New role > Clear draft > Undo: title and job ad stay empty (live). Same code path covers "Requirement removed" and "Wording changed" on a new draft. Cause: `actions.ts undoChange strip()` omits `draft` and `candDraft`. Fix: include both; e2e for Clear draft > Undo.
+5. **Undo after a later change drops hand-written reason and interview notes (high).** Remove C-02 from ro-1, remove C-03, undo the first: C-02 is not restored, toast says "Undone. Newer changes to the same thing were kept", and after reload C-02's notes and reason are gone. Delete candidate then undo: person returns to the pool, not the role, notes lost. Cause: `applicants` is one all-or-nothing unit. Fix: merge `applicants` per ID (restore the removed one, keep newer changes); if anything cannot be restored, say so and keep its text.
+6. **Upload silently replaces a typed or pasted resume (medium).** `app/talent/page.tsx upload()`. Fix: confirm when the box is not empty, or offer Undo.
+7. **One-click wording fixes still break sentences (medium).** "We want an Excel guru. He will manage reports." becomes "We want an Excel skilled. they will manage reports." (live). Also "a young, energetic rockstar who" > "a collaborative skilled who", "He is … his reports" > "they is … they reports". The sample ad itself now reads correctly. Fix: whole-phrase replacements; for pronouns and guru/ninja/rockstar show advice without one-click rewrite; keep capitals.
+8. **Full or blocked storage fails silently (medium).** With `setItem` throwing, Settings still says "Saved as you type"; work is memory-only. `use-db.ts write()`. Fix: persistent "Not saved in this browser" warning with backup download.
+9. **Step 2 AI bar not fully met (medium).** Screening and interview questions use one-shot replies (`completeChat`; no streaming seen in the UI), and results show no confidence. Fix: stream live-mode output and show an honest confidence/strength label, or record an owner-approved waiver. Citations, re-run and edit-then-rerun are present.
+
+## Low
+- Half-typed team invite is lost on reload.
+- axe `label-content-name-mismatch`: account menu (shows "JE"), command palette button, integration buttons. `/app/role/?id=nope` has no h1; 404 page has no main landmark.
+- README says QA.md covers the old page; update after re-QA.
+
+## Passed
+- Clean clone (`npm ci --include=dev`): lint, tsc, 62/62 unit, build (19 pages), local e2e 44 passed / 4 skipped (Chromium + Firefox), `npm audit` 0. 30/30 JS chunks byte-identical to live.
+- Live: 25 URLs, light and dark, 1280 and 360px: no page errors (only the expected 404), no horizontal overflow, theme applied; axe only the items above.
+- Landing: 400 fresh dark loads, 0 page errors (no React #418), 0 flips to light.
+- Palette, nav drawer, reset and delete dialogs fit both widths and close on Esc; menus cause no overflow.
+- Approvals: undo of delete or archive does not bring a signed-off role back as signed off. Unit tests cover A>B>A.
+- AI key: cleared on provider switch and for the next member after sign-out; not in storage or cookies (fake key, mocked provider).
+- Saved-data fuzz: 350 random corruptions on the local build, 0 page errors, error screens, NaN/undefined or script execution.
+- Workspace name survives reload; reset asks first. XSS strings in name, title and job ad did not run. Secret scan of tree and history: none. CSP and security headers live.
+- Print from dark theme is black on white; share link opens names-off; CSV downloads with quoted fields.
+- Research: spot-checked Ashby $400/month and PII redaction, Workable $299/$599/$719, Greenhouse Warden AI, Manatal beta/10 criteria: found on the public pages. Vendors non-India. No compliance or unbiased-hiring claim; README states limits.
+
+## Design review reasons (PASS)
+Own identity (deep-green and amber tokens, designed dark theme, custom icons and illustration), clear type pairing and scale, consistent spacing with no 360px overflow, labelled sample data and specific copy, no emoji or gradient hero. Motion was tested with reduced motion on; empty-state and motion quality not separately scored. Screenshots: `docs/design-review/qa2-{1280,360}-{light,dark}-{1-overview,2-candidates,3-fairness,4-landing}.png`.
+
+## Not verified
+Real provider call (any of the three), Anthropic/Gemini request shapes beyond unit tests, WebKit/Safari, Lighthouse, physical printer, real-world PDF-extracted resumes, remaining competitor claims.
+
+---
+
+# Earlier report (single-page version, commit bc8a669)
+
 # QA report: talentlens-ai
 
 Reviewed commit **bc8a669**, live https://talentlens-ai-cy0.pages.dev, checked 1 Dec 2026 by QA & Security Engineer.
