@@ -178,6 +178,15 @@ const QA3_LEAKS: [string, string[]][] = [
   ["sunflower @ gmail.com", ["sunflower", "gmail"]],
   ["Sunflower @ gmail.com", ["gmail"]],
   ["sun.flower @ acme.com", ["flower", "acme"]],
+  ["Born in New York, 1990", ["1990"]],
+  ["Born in Hong Kong in 1990", ["1990"]],
+  ["Born in the UK in 1990", ["1990"]],
+  ["Born in Leeds, England, 1990", ["1990"]],
+  ["Born in Los Angeles on 12 March 1990", ["1990", "march"]],
+  ["Born in St. Louis, 1990", ["1990"]],
+  ["BORN 12 MARCH 1990", ["1990", "march"]],
+  ["date of birth 12 03 1990", ["1990", "12 03"]],
+  ["DOB 12 03 1990", ["1990", "12 03"]],
 ];
 const QA3_KEPT = [
   "Validated date of birth fields in SQL and Excel for 5 years",

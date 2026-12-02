@@ -269,10 +269,10 @@ function educationYears(lines: string[]): string[] {
   });
 }
 const MONTH = String.raw`(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?`;
-const WHEN = String.raw`(?:\d{1,4}[./-]\d{1,2}[./-]\d{1,4}|\d{1,2}(?:st|nd|rd|th)?[ -]+(?:of +)?${MONTH}(?:,?[ -]*'?\d{2,4})?|${MONTH} +\d{1,2}(?:st|nd|rd|th)?(?:,? *\d{4})?|(?:${MONTH},? +|\d{1,2}[./])?(?:19|20)\d{2})(?![\p{L}\d])`;
+const WHEN = String.raw`(?:\d{1,4}[./-]\d{1,2}[./-]\d{1,4}|\d{1,2} \d{1,2} (?:19|20)\d{2}|\d{1,2}(?:st|nd|rd|th)?[ -]+(?:of +)?${MONTH}(?:,?[ -]*'?\d{2,4})?|${MONTH} +\d{1,2}(?:st|nd|rd|th)?(?:,? *\d{4})?|(?:${MONTH},? +|\d{1,2}[./])?(?:19|20)\d{2})(?![\p{L}\d])`;
 /** "date of birth", "DOB" and "born" are only redacted when a date follows: "Validated DOB fields" is work. */
 const BIRTH_DATE = new RegExp(String.raw`\b(?:date of birth|d\.? ?o\.? ?b\b\.?)(?: *\([^)\n]{0,20}\))? *(?:[:=-]|is\b|was\b)? *${WHEN}`, "giu");
-const BORN = new RegExp(String.raw`\b[Bb][Oo][Rr][Nn]\b *:? *(?:(?:on|in) +)?(?:\p{Lu}[\p{L}-]+,? +(?:(?:on|in) +)?)?(?:\d{1,4}[./-]\d{1,2}[./-]\d{1,4}|\d{1,2}(?:st|nd|rd|th)?[ -]+(?:of +)?(?:[Jj]an|[Ff]eb|[Mm]ar|[Aa]pr|[Mm]ay|[Jj]un|[Jj]ul|[Aa]ug|[Ss]ep|[Oo]ct|[Nn]ov|[Dd]ec)[a-z]*\.?(?:,?[ -]*'?\d{2,4})?|(?:(?:[Jj]an|[Ff]eb|[Mm]ar|[Aa]pr|[Mm]ay|[Jj]un|[Jj]ul|[Aa]ug|[Ss]ep|[Oo]ct|[Nn]ov|[Dd]ec)[a-z]*\.?(?: +\d{1,2}(?:st|nd|rd|th)?)?,? +|\d{1,2}[./])?(?:19|20)\d{2})(?![\p{L}\d])`, "gu");
+const BORN = new RegExp(String.raw`\b[Bb][Oo][Rr][Nn]\b *:? *(?:(?:on|in) +)?(?:(?:the +)?(?:\p{Lu}[\p{L}.'-]*,? +){1,4}(?:(?:on|in) +)?)?(?:\d{1,4}[./-]\d{1,2}[./-]\d{1,4}|\d{1,2}(?:st|nd|rd|th)?[ -]+(?:of +)?(?:[Jj]an|[Ff]eb|[Mm]ar|[Aa]pr|[Mm]ay|[Jj]un|[Jj]ul|[Aa]ug|[Ss]ep|[Oo]ct|[Nn]ov|[Dd]ec|JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Za-z]*\.?(?:,?[ -]*'?\d{2,4})?|(?:(?:[Jj]an|[Ff]eb|[Mm]ar|[Aa]pr|[Mm]ay|[Jj]un|[Jj]ul|[Aa]ug|[Ss]ep|[Oo]ct|[Nn]ov|[Dd]ec|JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Za-z]*\.?(?: +\d{1,2}(?:st|nd|rd|th)?)?,? +|\d{1,2}[./])?(?:19|20)\d{2})(?![\p{L}\d])`, "gu");
 
 function scrub(input: string, name: string): string {
   const out = addresses(identity(input, input, name))
