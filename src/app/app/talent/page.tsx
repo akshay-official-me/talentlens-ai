@@ -14,7 +14,7 @@ import { allowed, MAX, type CandDraft } from "@/lib/db";
 import { liveRoles } from "@/lib/derive";
 import { redact } from "@/lib/redact";
 import type { Candidate } from "@/lib/types";
-import { dropForm } from "@/lib/use-db";
+import { dropForm, latest, useUnsaved } from "@/lib/use-db";
 import { useStored } from "@/lib/use-stored";
 
 export default function Talent() {
@@ -26,6 +26,7 @@ export default function Talent() {
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [target, setTarget] = useState(roles.some((r) => r.id === wanted) ? wanted : "");
+  const [incoming, setIncoming] = useState<{ file: string; text: string } | null>(null);
   const [editing, setEditing] = useState<Candidate | null>(null);
   const [deleting, setDeleting] = useState<string>("");
   const canEdit = allowed(s, "edit");
@@ -35,7 +36,9 @@ export default function Talent() {
     if (!file) return;
     if (!/\.(txt|md)$/i.test(file.name)) return toast("Upload a .txt or .md file, or paste the text.", { bad: true });
     if (file.size > MAX.resume * 4) return toast(`That file is longer than ${MAX.resume.toLocaleString("en-GB")} characters, so nothing was added.`, { bad: true });
-    set({ text: await file.text() });
+    const text = await file.text();
+    // Typed or pasted text is never replaced without asking.
+    if (latest().candDraft.text.trim()) setIncoming({ file: file.name, text }); else set({ text });
   };
   const add = () => { if (act((x) => addCandidate(x, d, target || undefined), target ? "Added to the pool and the role" : "Added to the pool")) setQ(""); };
   const shown = s.peopleOrder.map((c) => s.people[c]).map((c) => ({ c, safe: redact(c.text, c.name) })).filter((x) => !q.trim() || `${x.c.id} ${x.safe}`.toLowerCase().includes(q.trim().toLowerCase()));
@@ -91,6 +94,7 @@ export default function Talent() {
         ); })}</ul>
       )}
       {editing && s.people[editing.id] && <Editor key={editing.id} who={s.people[editing.id]} onClose={() => setEditing(null)} />}
+      <Confirm open={!!incoming} onClose={() => setIncoming(null)} title="Replace the resume text?" yes="Replace text" onYes={() => { if (incoming) act((x) => setCandDraft(x, { text: incoming.text }), "Resume text replaced", true); }}><p className="break-words">The box already holds text. “{incoming?.file}” would replace it.</p></Confirm>
       <Confirm open={!!deleting} onClose={() => setDeleting("")} title={`Delete Candidate ${deleting}?`} yes="Delete candidate" onYes={() => { if (act((x) => deleteCandidate(x, deleting), "Candidate deleted", true)) { dropForm(`cand-${deleting}`); setPicked((p) => p.filter((x) => x !== deleting)); } }}><p>Their resume leaves the pool and every role, with decisions and notes about them.</p></Confirm>
     </>
   );
@@ -99,6 +103,7 @@ export default function Talent() {
 function Editor({ who, onClose }: { who: Candidate; onClose: () => void }) {
   const act = useAct();
   const [form, set, clear, dirty] = useStored(`cand-${who.id}`, { name: who.name, text: who.text });
+  const unsaved = useUnsaved();
   return (
     <Dialog open onClose={onClose} title={`Candidate ${who.id}: name and resume`} wide>
       <Note tone="amber">This box shows who the person is. Close it before reviewing blind.</Note>
@@ -106,7 +111,7 @@ function Editor({ who, onClose }: { who: Candidate; onClose: () => void }) {
         <Field label="Name"><LimitedInput value={form.name} limit={MAX.name} onValue={(name) => set({ name })} className={fieldCls} /></Field>
         <Field label="Resume"><LongText printId="print-edit" value={form.text} limit={MAX.resume} onValue={(text) => set({ text })} rows={10} className={fieldCls} /></Field>
       </div>
-      <p className="mt-2 text-xs text-muted-foreground" role="status">{dirty ? "Unsaved edits are kept in this browser until you save or discard them." : "Changing the resume means affected roles are screened and decided again."}</p>
+      <p className="mt-2 text-xs text-muted-foreground" role="status">{dirty ? (unsaved ? "Not saved in this browser: copy your edits before closing the tab." : "Unsaved edits are kept in this browser until you save or discard them.") : "Changing the resume means affected roles are screened and decided again."}</p>
       <div className="mt-3 flex flex-wrap justify-end gap-2">
         <Button variant="ghost" onClick={onClose}>Close</Button>
         {dirty && <Button variant="outline" onClick={() => { clear(); onClose(); }}>Discard edits</Button>}

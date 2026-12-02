@@ -5,13 +5,14 @@ import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, IconPlay, Logo } from "@/components/kit/icons";
 import { ThemeToggle } from "@/components/kit/theme-toggle";
 import { ToastProvider, useToast } from "@/components/kit/toast";
-import { Button, Dialog, Skeleton, fieldCls } from "@/components/kit/ui";
+import { Button, Dialog, Note, Skeleton, fieldCls } from "@/components/kit/ui";
 import { readNotices, roleHref, signOut } from "@/lib/actions";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/dates";
 import { allowed, me, ROLE_LABEL, type Member, type State } from "@/lib/db";
 import { queue, statusOf } from "@/lib/derive";
-import { useDb } from "@/lib/use-db";
+import { download } from "@/lib/download";
+import { useDb, useUnsaved } from "@/lib/use-db";
 import { ResetDialog, roleName } from "./parts";
 import { WorkspaceCtx } from "./workspace";
 
@@ -67,6 +68,7 @@ function Crumbs({ s }: { s: State }) {
 
 function Inner({ children }: { children: ReactNode }) {
   const [s, update] = useDb();
+  const unsaved = useUnsaved();
   const router = useRouter();
   const path = usePathname();
   const [navAt, setNavAt] = useState<string | null>(null);
@@ -125,7 +127,7 @@ function Inner({ children }: { children: ReactNode }) {
       {NAV2.map(navLink)}
       <div className="mt-auto pt-3 text-xs text-muted-foreground">
         <p className="break-words font-semibold text-foreground">{s.settings.workspace}</p>
-        <p>Sample data is fictional. Saved in this browser only.</p>
+        <p>Sample data is fictional. {unsaved ? "Changes are not being saved." : "Saved in this browser only."}</p>
         <button type="button" className="min-h-11 underline underline-offset-4" onClick={() => { setNavAt(null); setHelp(true); }}>Keyboard shortcuts</button>
       </div>
     </nav>
@@ -169,6 +171,14 @@ function Inner({ children }: { children: ReactNode }) {
             <ThemeToggle />
             <UserMenu user={user} onSignOut={() => { update((x) => signOut(x).s); router.replace("/signin/"); }} />
           </header>
+          {unsaved && (
+            <div role="alert" className="mx-auto w-full max-w-6xl px-3 pt-4 sm:px-6">
+              <Note tone="amber">
+                <p><strong>Not saved in this browser.</strong> Storage is full or blocked, so recent changes are lost when this tab closes or reloads. Download a backup now; half-written forms are not in it, so copy those yourself.</p>
+                <Button variant="outline" className="mt-2" onClick={() => download("talentlens-backup.json", JSON.stringify(s, null, 2), "application/json")}>Download backup</Button>
+              </Note>
+            </div>
+          )}
           <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-3 py-6 sm:px-6" tabIndex={-1}><Suspense fallback={<Loading />}>{children}</Suspense></main>
         </div>
       </div>

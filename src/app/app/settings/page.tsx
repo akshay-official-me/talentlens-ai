@@ -9,10 +9,12 @@ import { Button, Card, Field, fieldCls, PageHeader } from "@/components/kit/ui";
 import { updateSettings } from "@/lib/actions";
 import { allowed, MAX } from "@/lib/db";
 import { download } from "@/lib/download";
+import { useUnsaved } from "@/lib/use-db";
 
 export default function SettingsPage() {
   const { s } = useWorkspace();
   const act = useAct();
+  const unsaved = useUnsaved();
   const admin = allowed(s, "admin");
   const saved = s.settings.workspace;
   const [name, setName] = useState(saved);
@@ -29,7 +31,7 @@ export default function SettingsPage() {
         <Card>
           <h2 className="text-xl">Workspace</h2>
           <Field label="Workspace name" className="mt-3"><LimitedInput disabled={!admin} value={name} limit={MAX.workspace} onValue={change} className={fieldCls} /></Field>
-          <p className="mt-1 text-xs text-muted-foreground" role="status">{name.trim() ? "Saved as you type." : `A name is needed; “${saved}” is kept until you type one.`}</p>
+          <p className="mt-1 text-xs text-muted-foreground" role="status">{name.trim() ? (unsaved ? "Not saved in this browser." : "Saved as you type.") : `A name is needed; “${saved}” is kept until you type one.`}</p>
         </Card>
         <div className="space-y-4">
           <AIModePanel liveText="The job ad, requirements and redacted resumes are sent to the provider you pick." />

@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { FORM_PREFIX } from "./use-db";
+import { dropForm, FORM_PREFIX, markStored } from "./use-db";
 
 /**
  * A form whose half-written text survives reload, Back and tab close. It is kept in this browser until the form is
@@ -20,8 +20,8 @@ export function useStored<T extends Record<string, string>>(key: string, empty: 
   const set = (patch: Partial<T>) => {
     const next = { ...value, ...patch };
     setValue(next); setDirty(true);
-    try { localStorage.setItem(full, JSON.stringify(next)); } catch { /* storage full or blocked */ }
+    try { localStorage.setItem(full, JSON.stringify(next)); markStored(full, true); } catch { markStored(full, false); }
   };
-  const clear = () => { setValue(empty); setDirty(false); try { localStorage.removeItem(full); } catch { /* ignore */ } };
+  const clear = () => { setValue(empty); setDirty(false); dropForm(key); };
   return [value, set, clear, dirty];
 }

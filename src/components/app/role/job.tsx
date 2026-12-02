@@ -9,12 +9,14 @@ import { useAct, useWorkspace } from "@/components/app/workspace";
 import { Card, Field, fieldCls, Note } from "@/components/kit/ui";
 import { editRole, fixWording, setJob, setReqs, type Details } from "@/lib/actions";
 import { allowed, MAX } from "@/lib/db";
+import { useUnsaved } from "@/lib/use-db";
 import type { Role } from "@/lib/types";
 
 const DETAILS = [["title", "Role title", MAX.title], ["company", "Hiring company", MAX.company], ["agency", "Agency, if any", MAX.company], ["location", "Location", MAX.location]] as const;
 export function Job({ r }: { r: Role }) {
   const { s } = useWorkspace();
   const act = useAct();
+  const unsaved = useUnsaved();
   const locked = !allowed(s, "edit") || r.archived;
   return (
     <>
@@ -24,7 +26,7 @@ export function Job({ r }: { r: Role }) {
         <div className="min-w-0 space-y-4">
           <Card>
             <h2 className="text-xl">Details and job ad</h2>
-            <p className="mt-1 text-xs text-muted-foreground">Saved as you type. A changed job ad or requirement means running the screen again.</p>
+            <p className="mt-1 text-xs text-muted-foreground">{unsaved ? "Not saved in this browser." : "Saved as you type."} A changed job ad or requirement means running the screen again.</p>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               {DETAILS.map(([k, label, max]) => (
                 <Guarded key={`${k}-${r.blind}`} r={r} label={label} value={r[k]}>
