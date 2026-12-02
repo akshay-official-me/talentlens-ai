@@ -105,3 +105,21 @@ test("the reply shows as it streams in, and each result says how sure the model 
   await page.getByRole("button", { name: /^Review / }).first().click();
   await expect(page.getByText("Model’s own confidence: medium (not a measured accuracy)").first()).toBeVisible();
 });
+
+test("the exact text for the provider can be read before it is sent, and matches the request", async ({ page }) => {
+  const sent: { messages: { content: string }[] }[] = [];
+  await page.route("https://api.openai.com/**", async (route) => { sent.push(route.request().postDataJSON()); await route.fulfill({ ...reply, headers: { "access-control-allow-origin": "*" } }); });
+  await signIn(page);
+  await open(page, "ro-1");
+  await expect(page.getByText("Redaction is pattern-based, not exhaustive.").first()).toBeVisible();
+  await useKey(page);
+  const name = "Exact text sent to your model for Candidate C-01";
+  await page.getByText(name, { exact: true }).click();
+  const shown = (await page.getByRole("region", { name }).textContent())!;
+  expect(sent.length).toBe(0);
+  expect(shown).not.toMatch(IDENTITY);
+  await page.getByRole("button", { name: "Screen again" }).click();
+  await expect(page.getByText(/Screened with your AI model/)).toBeVisible();
+  const exact = sent.map((b) => `Instructions:\n${b.messages[0].content}\n\nMessage:\n${b.messages[1].content}`);
+  expect(exact).toContain(shown);
+});

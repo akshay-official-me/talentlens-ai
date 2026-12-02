@@ -60,6 +60,9 @@ const LEAKS: [string, string[], string?][] = [
   ["__Nationality__: Swedish", ["swedish"]],
   ["Female", ["female"]],
   ["Swedish national", ["swedish"]],
+  ["Gender**: Female", ["female"]],
+  ["He/Him", ["he/him"]],
+  ["Leeds | she / her", ["she / her"]],
   // names
   ["Robert Smith (Bobby)\nBobby ran the desk", ["bobby", "robert", "smith"], "Robert Smith"],
   ["Goes by Pia\nPia ran the desk", ["pia"], "Priya Raghunathan"],

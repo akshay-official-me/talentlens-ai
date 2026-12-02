@@ -1,4 +1,5 @@
 "use client";
+import { REDACTION_NOTE } from "@/components/app/outgoing";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -58,7 +59,7 @@ export default function Talent() {
             <div className="min-w-0">
               <p className="kicker mb-1 flex items-center gap-2"><IconEyeOff />What a blind reviewer and a model see</p>
               <p data-testid="redaction-preview" tabIndex={0} className="max-h-72 min-h-32 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-background p-3 font-mono text-xs">{d.text ? redact(d.text, d.name) : "The preview appears as you type."}</p>
-              <p className="mt-1 text-xs text-muted-foreground">Check it. Pattern rules can miss unusual formats, and employers or projects can still hint at identity.</p>
+              <p className="mt-1 text-xs text-muted-foreground">{REDACTION_NOTE} Employers or projects can still hint at identity.</p>
             </div>
           </div>
           <div className="mt-3 flex flex-wrap items-end gap-2">

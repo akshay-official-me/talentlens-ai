@@ -14,6 +14,7 @@ import { safeText } from "@/lib/exporter";
 import { interviewGuide } from "@/lib/guide";
 import { readChat } from "@/lib/llm";
 import { guideMessages } from "@/lib/live";
+import { Outgoing, REDACTION_NOTE } from "@/components/app/outgoing";
 import { redact, redactNames } from "@/lib/redact";
 import { confidenceLabel, type Role, type Verdict } from "@/lib/types";
 
@@ -96,7 +97,7 @@ export function CandidateCard({ r, cid, rank, startOpen }: { r: Role; cid: strin
             <details>
               <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Resume{r.blind ? " (identity removed)" : ""}</summary>
               <p data-testid={`resume-${cid}`} className="max-h-80 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-background p-3 font-mono text-xs leading-relaxed" tabIndex={0}>{r.blind ? redact(who.text, who.name) : who.text}</p>
-              {r.blind && <p className="mt-1 text-xs text-muted-foreground">Removed by pattern rules, which can miss things. Employers, places or projects may still hint at who this is.</p>}
+              {r.blind && <p className="mt-1 text-xs text-muted-foreground">{REDACTION_NOTE} Employers, places or projects may still hint at who this is.</p>}
             </details>
             {canEdit && <Button variant="ghost" className="no-print" onClick={() => setRemoving(true)}>Remove from this role</Button>}
           </div>
@@ -142,6 +143,7 @@ function Interview({ r, cid, name, canEdit }: { r: Role; cid: string; name: stri
         {guide.length > 0 && <Button variant="outline" onClick={() => act((x) => appendNotes(x, r.id, cid, safeText(s, r, guide.map((q, i) => `${i + 1}. ${q.q}`).join("\n"))), "Questions added to notes", true)}>Copy questions into notes</Button>}
         {config && <Button variant="outline" disabled={busy} onClick={ask}>{busy ? "Asking…" : "Suggest questions with my AI key"}</Button>}
       </div>}
+      {config && canEdit && <Outgoing title="Exact text sent when you ask for questions" build={() => guideMessages(r.run!.reqs, items, who)} />}
       {busy && stream && <LiveText label="Questions arriving from your model" text={stream} />}
       {error && <p role="alert" className="mt-2 text-sm text-amber">{error}</p>}
       <div className="mt-2">

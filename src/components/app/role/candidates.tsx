@@ -9,6 +9,9 @@ import { useAct, useWorkspace } from "@/components/app/workspace";
 import { AIModePanel } from "@/components/kit/ai-mode-panel";
 import { Button, Card, Dialog, Empty, linkCls, Note } from "@/components/kit/ui";
 import { addApplicants, setBlind } from "@/lib/actions";
+import { Outgoing, REDACTION_NOTE } from "@/components/app/outgoing";
+import { buildMessages } from "@/lib/live";
+import { rowReqs } from "@/lib/derive";
 import { allowed, MAX } from "@/lib/db";
 import { ranked, staleReason } from "@/lib/derive";
 import type { Role } from "@/lib/types";
@@ -36,6 +39,7 @@ export function Candidates({ r, screening }: { r: Role; screening: Screening }) 
             {p && <><span role="status" className="text-sm">Asking the model: candidate {p.done + 1} of {p.total}</span><Button variant="outline" onClick={screening.cancel}>Cancel</Button></>}
             {canEdit && <Button variant="outline" disabled={!!p} onClick={() => { setPicked([]); setAdding(true); }}>Add candidates</Button>}
           </div>
+          {screening.live && r.applicants.length > 0 && <div className="mt-2">{list.map((c) => <Outgoing key={c} title={`Exact text sent to your model for ${nameOf(s.people[c], r.blind)}`} build={() => buildMessages(r.jobText, rowReqs(r), s.people[c])} />)}</div>}
           {p && screening.stream && <LiveText label={`Reply arriving for candidate ${p.done + 1}`} text={screening.stream} />}
           {screening.error && <div role="alert" className="mt-2 text-sm text-amber"><p className="break-words">{screening.error}</p><Button variant="outline" className="mt-1" onClick={screening.rules}>Use the keyword matcher instead</Button></div>}
         </Card>
@@ -50,6 +54,7 @@ export function Candidates({ r, screening }: { r: Role; screening: Screening }) 
         <Card>
           <label className="flex min-h-11 items-center gap-3 text-sm font-semibold"><input type="checkbox" role="switch" className="h-5 w-5 shrink-0" checked={r.blind} disabled={!canDecide} onChange={(e) => act((x) => setBlind(x, r.id, e.target.checked), e.target.checked ? "Blind review on" : "Blind review off", true)} />Blind review</label>
           <p className="text-xs text-muted-foreground">{r.blind ? "Names and identity details are hidden here and in exports. Screening always reads the redacted text, in either setting." : "Names are showing. Screening still reads the redacted text."}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{REDACTION_NOTE}</p>
         </Card>
         <AIModePanel demoText="Demo mode uses a keyword matcher that looks for your requirement words. It is not an AI model. No key, no cost." liveText="The job ad, requirements and redacted resumes are sent to the provider you pick. A quote that is not in the redacted resume is ignored." />
         <Note>A fit score says how much of your list is evidenced in the text. It is not a measure of a person.</Note>

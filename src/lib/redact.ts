@@ -193,7 +193,7 @@ function photos(line: string): string {
 const FIELDS = "gender|sex|pronouns?|nationality|citizenship|marital status|civil status|religion|ethnicity|race|date of birth|birth ?date|birthday|birth ?year|year of birth|place of birth|y\\.?o\\.?b\\.?|d\\. ?o\\. ?b\\.?|dob|born(?= *[:=])|age|geburtsdatum|geburtsort|geschlecht|familienstand|staatsangeh(?:ö|oe)rigkeit|date de naissance|fecha de nacimiento";
 const LABEL = new RegExp(String.raw`^\s*(?:[-*•]\s+)*[*_]*(${FIELDS})(?!\p{L})[*_]* *(?:[:=][*_]*|-(?= )|(?<= )-|(?<=(?:birth ?year|year of birth) *)(?=\d)|$)`, "iu");
 const AGE_FIELD = /birth|born|geburt|naissance|nacimiento|y\.?o\.?b|d\.? ?o\.?b|^age$/i;
-const VALUE = /^\s*[*_]*(female|male|woman|man|non-binary|married|single|divorced|widowed|unmarried|civil partnership)[*_]*\s*$/i;
+const VALUE = /^\s*[*_]*(female|male|woman|man|non-binary|married|single|divorced|widowed|unmarried|civil partnership|(?:she|he|they) *\/ *(?:her|him|them)(?: *\/ *(?:hers|his|theirs))?)[*_]*\s*$/i;
 const NATIONAL = /^\s*(?:[Dd]ual )?\p{Lu}\p{Ll}+(?:[ -]\p{Lu}\p{Ll}+)? (?:citizen|national|citizenship|nationality)\.?\s*$/u;
 const personal = (s: string) => VALUE.test(s) || NATIONAL.test(s);
 /** "Female, married, British citizen": two or more personal values in a short list are removed one by one. */
