@@ -8,8 +8,8 @@ const REPO = "https://github.com/akshay-official-me/talentlens-ai";
 const cta = "inline-flex min-h-11 items-center justify-center rounded-lg px-5 text-sm font-semibold";
 const FEATURES = [
   { icon: IconQuote, title: "Every score shows its evidence", body: "Each requirement is marked met, partly evidenced or not evidenced, with the resume line behind it. A line that is not in the resume is not counted." },
-  { icon: IconEyeOff, title: "Blind review", body: "Names, contact details, photo, age and date-of-birth lines and education years are removed by pattern rules before screening and before anything goes to an AI provider. Check the preview: rules can miss things." },
-  { icon: IconFlag, title: "Wording check on the job ad", body: "Flags phrases linked to age, gender, origin or family status, says why, and rewrites only the one you pick. Add your team's own phrases." },
+  { icon: IconEyeOff, title: "Blind review", body: "Pattern rules hide the candidate's name and the common ways of writing contact details, addresses, birth, age and gender lines and education years, on screen and before anything goes to an AI provider. They are not complete: read the preview first." },
+  { icon: IconFlag, title: "Wording check on the job ad", body: "Flags phrases linked to age, gender, origin or family status, says why, and offers a rewrite where the sentence stays whole; otherwise it gives advice. Add your team's own phrases." },
   { icon: IconScale, title: "Fairness panel", body: "Compares shortlist rates between groups on the fictional sample people, with the four-fifths rule of thumb. It is a prompt to look closer, not proof either way." },
   { icon: IconCheck, title: "A person decides", body: "Shortlist and not-shortlisted decisions need a written reason. A decision is withdrawn if the resume, requirements, evidence or score behind it changes." },
   { icon: IconLock, title: "Stays in your browser", body: "No account server. With your own AI key, the redacted resume and job ad go straight to the provider you pick; the key is held in memory only." },
