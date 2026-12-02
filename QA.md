@@ -1,4 +1,57 @@
-# QA report: talentlens-ai (third round)
+# QA report: talentlens-ai (final round)
+
+Reviewed commit **8a386ee** (app code 0894611), live https://talentlens-ai-cy0.pages.dev, checked 2 Dec 2026 by QA & Security Engineer.
+
+## Final verdict: FAIL (the whole fixed list passes; one new privacy regression from this round blocks)
+## Design review: no generic AI look: PASS
+
+## Blocker (new in this round)
+**Birth years that 2f0d4e5 removed are now sent to the AI provider.** Seen live in the preview and in the mocked request: `Born in New York, 1990` goes out unchanged. Same code, local probe against 2f0d4e5 (hidden then, visible now): `Born in Hong Kong in 1990`, `Born in the UK in 1990`, `Born in Leeds, England, 1990`, `Born in Los Angeles on 12 March 1990` (partly hidden before), `Born in St. Louis, 1990`, `BORN 12 MARCH 1990`, `date of birth 12 03 1990`, `DOB 12 03 1990`.
+Why it blocks: these have a date after "born"/"date of birth", so they are not the intended trade-off, and the README's gap list only names the no-date cases. `Born in Leeds, 1990`, `Born: New York, 1990` and labelled date-of-birth lines are still hidden. The check-before-send screen lets a reviewer delete the text, which limits the harm but does not undo the regression.
+
+**Exact fix** (`src/lib/redact.ts`, two lines; tried in a throwaway clone: all 9 lines above hidden, 305/305 tests pass, "born in the cloud migration" and "date of birth fields" still kept; not committed):
+1. In `BORN`, replace the one-word place `(?:\p{Lu}[\p{L}-]+,? +(?:(?:on|in) +)?)?` with `(?:(?:the +)?(?:\p{Lu}[\p{L}.'-]*,? +){1,4}(?:(?:on|in) +)?)?`, and allow all-capital month names (add `JAN|…|DEC`, then `[A-Za-z]*`).
+2. In `WHEN`, add the alternative `\d{1,2} \d{1,2} (?:19|20)\d{2}`.
+Add the 9 lines to `tests/redact-classes.test.ts`.
+
+No further fix round is planned, so Tech Lead/ULTRON decide: apply this fix and have it retested, or accept it as a known gap (then add it to the README). This verdict stays FAIL either way until the live site changes or the bar does.
+
+## Fixed list
+| Item | Result |
+|---|---|
+| 1. Must fix 1-3 from 2f0d4e5 | PASS: all 38 listed examples behave as required (local probe); a subset confirmed live in preview and request |
+| 2. Check before send | PASS (live, mocked OpenAI, Anthropic, Gemini; screening and interview questions) |
+| 3. Disclosure and README | PASS: "pattern-based, not exhaustive" sits on the check screen and talent page |
+
+Item 2 detail: no AI request before confirm; instructions and every message sent equal what the boxes showed, edits included; empty, marker-less and over-limit text cannot be sent; provider, model, key or demo/BYOK change closes the review; a resume, job ad or blind change blocks send, and an older edit is shown read-only, kept, and used only if chosen (A>B>A shows it again as "Edited by you"); a change during a run stops it and saves nothing; restore, discard and candidate removal undo correctly; double click sends once; storage full keeps the edit on screen, warns, and sends what the box shows; the key is not saved or put in the URL.
+
+## Nothing else broke (checked)
+- Gates: clean clone lint, 305/305 unit, build, `npm audit` 0; e2e 64 passed / 4 skipped locally and against live. 32 built JS files identical to live (3 build-id manifests have per-build paths). Origin main is 8a386ee.
+- Saved data: 2f0d4e5 data (local build) loads on live with identical decisions, reasons, notes and sign-off; c982a9c data as in earlier rounds (one old over-redacted quote has its decision and sign-off withdrawn, reason and notes kept).
+- Evidence from edited text: a quote with a word removed is kept, marked on the card, shortlist and CSV, survives decision, sign-off and reload; editing the message alone leaves the sign-off; screening again withdraws it; removing the candidate and Undo brings quote and shortlist decision back.
+- 360px and 1280px, light and dark: no sideways scroll, check-screen buttons at least 44px, 0 page errors, axe clean on screening and set-aside-edit views.
+- Secrets: pattern scan of full git history, nothing found; no env or key files ever committed.
+
+## Disclosure judgement
+**The Developer's over-erasure examples are accurate.** `@angular/core`, `logger.info`, `Race - results service`, `a 20 year old billing system`, `aged 11 to 16` and `365 Shared Drive` are all erased, and the README says so and calls its list incomplete. No untrue claim found. The one gap in it is the blocker above.
+
+## Non-blocking
+- Disclosed trade-offs that also show text 2f0d4e5 hid: `GitHub: name / LinkedIn: name` or two spaces between (first plain-word handle stays), `GitHub: name (open source)`, `github/name`, `Email: Name @ Acme.co.uk` (keeps "Name"). `GITHUB: NAME` in all capitals also stays and is not spelled out.
+- Column rule erases short work lines such as `Sex    education app in React` or `Age    verification service in Java` (covered by "a line shaped like a personal field").
+- By design: removing a word like "not" from a message can turn a line into positive-looking evidence; it is marked as edited.
+- With the screening check and an interview-question check both open, axe flags two regions with the same name (`landmark-unique`).
+- Keyboard focus drops to the page body after pressing send.
+- Earlier lows not re-run: half-typed invite, accessible-name mismatches, unknown-role h1, 404 main.
+
+## Design review reasons (PASS)
+The check screen uses the existing type, spacing and colours, plain copy, and reads well in both themes. Screenshots: `docs/design-review/qa5-{360,1280}-{light,dark}-send.png` (two viewed).
+
+## Not verified
+Real AI call with a real key, WebKit/Safari, screen reader, Firefox axe (skipped), Lighthouse, physical printer, real PDF-extracted resumes, competitor research, repeated landing-load hydration check.
+
+---
+
+# Earlier report (third round, commit 2f0d4e5)
 
 Reviewed commit **2f0d4e5** (app code 47ca168), live https://talentlens-ai-cy0.pages.dev, checked 2 Dec 2026 by QA & Security Engineer.
 
