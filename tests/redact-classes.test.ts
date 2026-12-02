@@ -135,3 +135,80 @@ it("the interview request is redacted too", () => {
   const msg = guideMessages(reqs, [{ reqId: "r1", verdict: "partial", quote: "Bobby wrote SQL, SUNNY.COM", why: "", by: "llm" }], c)[1].content;
   expect(msg).not.toMatch(/bobby|sunny/i);
 });
+
+/** QA third round, must-fix 1-3: [line, fragments that must not survive] */
+const QA3_LEAKS: [string, string[]][] = [
+  ["WhatsApp: 07700 900 123", ["07700", "900", "123"]],
+  ["Phone / WhatsApp: 0412 345 678", ["0412", "345", "678"]],
+  ["WhatsApp: 555 0134", ["555", "0134"]],
+  ["Signal ID: 555 0134", ["555", "0134"]],
+  ["Telegram: 070 123 45 67", ["070", "123", "45 67"]],
+  ["LinkedIn profile: sunflower92", ["sunflower"]],
+  ["GitHub username: sunflower", ["sunflower"]],
+  ["LinkedIn URL: in/sunflower-q", ["sunflower"]],
+  ["Skype name: sunflower.q", ["sunflower"]],
+  ["Linked In: sunflower", ["sunflower"]],
+  ["GitHub: sunflower | Leeds", ["sunflower"]],
+  ["Current address: 14 Rue Victor Hugo, Lyon", ["victor", "lyon"]],
+  ["Residential address: 14 Rue Victor Hugo, Lyon", ["victor", "lyon"]],
+  ["Permanent address: 14 Rue Victor Hugo, Lyon", ["victor", "lyon"]],
+  ["Mailing address: 14 Rue Victor Hugo, Lyon", ["victor", "lyon"]],
+  ["Nationality/Citizenship: British", ["british"]],
+  ["Gender/Pronouns: she/her", ["she/her"]],
+  ["Date of Birth (DD/MM/YYYY): 12/03/1990", ["1990", "12/03"]],
+  ["Gender identity: Woman", ["woman"]],
+  ["Sexual orientation: Bisexual", ["bisexual"]],
+  ["Birth Date 12/03/1990", ["1990", "12/03"]],
+  ["Nationality (dual): British and Irish", ["british", "irish"]],
+  ["Cell #: 555 0134", ["0134"]],
+  ["Phone (mobile): 555 0134", ["0134"]],
+  ["Contact details: 555 0134", ["0134"]],
+  ["Mobile\t555 0134", ["0134"]],
+  ["Nationality    British", ["british"]],
+  ["Gender    Female", ["female"]],
+  ["Gender\tFemale", ["female"]],
+  ["Gender    Female    Nationality    British", ["female", "british"]],
+  ["My date of birth is 12 March 1990", ["1990", "march"]],
+  ["DOB 12.03.90", ["12.03"]],
+  ["Born on 12th March 1990 in Leeds", ["1990", "march"]],
+  ["born in Leeds, 1990", ["1990"]],
+  ["Born 1990", ["1990"]],
+  ["Zed Quill (known as Sunflower)", ["sunflower"]],
+  ["I am Zed Quill. Call me Sunflower.", ["sunflower"]],
+  ["sunflower @ gmail.com", ["sunflower", "gmail"]],
+  ["Sunflower @ gmail.com", ["gmail"]],
+  ["sun.flower @ acme.com", ["flower", "acme"]],
+];
+const QA3_KEPT = [
+  "Validated date of birth fields in SQL and Excel for 5 years",
+  "Cleaned DOB records in SQL and Excel",
+  "The reporting team was born in the cloud migration",
+  "Ran GitHub/GitLab pipelines",
+  "Planned LinkedIn/Facebook ad campaigns",
+  "Portfolio: 40 enterprise accounts",
+  "Portfolio - risk management",
+  "Facebook - Ads Manager",
+  "LinkedIn: grew followers by 40% in a year",
+  "Moved the warehouse (known as Snowflake) and tuned Snowflake costs",
+  "Owned the billing tool. Known as Atlas internally, it ran on SQL",
+  "Data Engineer @ Booking.com",
+  "Product Designer @ Monday.com",
+  "Race    conditions fixed across the payment service in Go",
+];
+describe("account labels leave doubtful text for the reviewer", () => {
+  it.each(["GitHub - Actions", "Twitter: API"])("keeps %s", (line) => expect(sent(wrap(line), "Zed Quill")).toContain(line));
+});
+
+describe("QA third round: leaks stay out", () => {
+  for (const [line, bits] of QA3_LEAKS) it(line, () => {
+    for (const out of [redact(wrap(line), "Zed Quill"), sent(wrap(line), "Zed Quill")]) for (const b of bits) expect(out.toLowerCase(), out).not.toContain(b.toLowerCase());
+    expect(redact(wrap(line), "Zed Quill")).toContain("Wrote SQL reports every week.");
+    expect(redact(redact(wrap(line), "Zed Quill"), "Zed Quill")).toBe(redact(wrap(line), "Zed Quill"));
+  });
+});
+describe("QA third round: work text is never erased", () => {
+  for (const line of QA3_KEPT) it(line, () => {
+    expect(redact(`Summary\n${line}`, "Zed Quill")).toBe(`Summary\n${line}`);
+    expect(sent(`Summary\n${line}`, "Zed Quill")).toContain(line);
+  });
+});
