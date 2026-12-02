@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Public_Sans, JetBrains_Mono, Bricolage_Grotesque } from "next/font/google";
-import { AISettingsProvider } from "@/lib/ai-settings";
 import { themeInitScript } from "@/components/kit/theme-toggle";
 import "./globals.css";
 
@@ -18,7 +17,8 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="h-full antialiased" suppressHydrationWarning>
-            <body className={`${sans.variable} ${mono.variable} ${display.variable} flex min-h-full flex-col`}><script dangerouslySetInnerHTML={{ __html: themeInitScript }} /><AISettingsProvider>{children}</AISettingsProvider></body>
+      <head><script dangerouslySetInnerHTML={{ __html: themeInitScript }} /></head>
+      <body className={`${sans.variable} ${mono.variable} ${display.variable} flex min-h-full flex-col`}>{children}</body>
     </html>
   );
 }

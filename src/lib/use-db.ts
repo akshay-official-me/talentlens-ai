@@ -31,8 +31,10 @@ export function useDb(): [State | null, (f: (s: State) => State) => void] {
   const update = useCallback((f: (s: State) => State) => write(voidStale(f(load()))), []);
   return [state, update];
 }
+export const FORM_PREFIX = "talentlens:form:";
+export const dropForm = (key: string) => { try { localStorage.removeItem(FORM_PREFIX + key); } catch { /* ignore */ } };
 export const resetWorkspace = () => {
-  try { for (const k of [KEY, `${KEY}:damaged`]) localStorage.removeItem(k); } catch { /* ignore */ }
+  try { for (const k of [KEY, `${KEY}:damaged`, ...Object.keys(localStorage).filter((x) => x.startsWith(FORM_PREFIX))]) localStorage.removeItem(k); } catch { /* ignore */ }
   memory = null;
   listeners.forEach((l) => l());
 };

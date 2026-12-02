@@ -16,6 +16,8 @@
   --ok-bg: #d3ebdd; --ok-fg: #0f4429;
   --warn-bg: #f6e3b4; --warn-fg: #5c3f00;
   --bad-bg: #f4d4d0; --bad-fg: #7d1b12;
+  --marker: var(--accent); --amber: var(--warn-fg); --ok: var(--ok-fg); --signal: var(--bad-fg);
+  --chart-a: #12453a; --chart-b: #c77a12;
 }
 .dark {
   --background: #0a1410;
@@ -31,6 +33,7 @@
   --ok-bg: #12352a; --ok-fg: #a6e6c4;
   --warn-bg: #3b2d0c; --warn-fg: #f3d58a;
   --bad-bg: #4a1d19; --bad-fg: #ffc1b8;
+  --chart-a: #7fd6b2; --chart-b: #f2b04c;
 }
 
 @theme inline {
@@ -44,6 +47,10 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-accent: var(--accent);
   --color-ring: var(--ring);
+  --color-marker: var(--marker);
+  --color-amber: var(--amber);
+  --color-ok: var(--ok);
+  --color-signal: var(--signal);
   --font-sans: var(--font-sans-src), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-mono-src), ui-monospace, monospace;
   --font-display: var(--font-display-src), Georgia, "Times New Roman", serif;
@@ -66,17 +73,29 @@ mark.ev { background: var(--warn-bg); color: var(--warn-fg); border-radius: 3px;
 .draw { stroke-dasharray: 120; stroke-dashoffset: 120; animation: draw 250ms ease-out 100ms forwards; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } .draw { stroke-dashoffset: 0; } }
-@media print {
-  .no-print, header, footer, a[href="#main"] { display: none !important; }
-  body { background: #fff; color: #000; }
-  main { padding: 0 !important; max-width: none !important; }
-  .grid { display: block !important; }
-}
+/* app surfaces: cards with a rounded "lens edge", a pine rail, marigold only where a person must look */
+.ticket { background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--bar, var(--border)); border-radius: 14px; box-shadow: 0 1px 2px rgb(14 31 25 / 0.07); }
+.kicker { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted-foreground); }
+.skeleton { background: var(--muted); border-radius: 8px; animation: pulse 1.2s ease-in-out infinite alternate; }
+@keyframes pulse { to { opacity: 0.45; } }
+.rail { background: var(--card); }
+.dotbg { background-image: radial-gradient(var(--border) 1.2px, transparent 1.3px); background-size: 16px 16px; }
+.dotbg > * { background-color: var(--card); width: fit-content; margin-inline: auto; padding-inline: 8px; }
+.mk { box-shadow: inset 0 -0.35em 0 color-mix(in srgb, var(--accent) 30%, transparent); }
+.sweep { animation: rise 220ms ease-out both; }
 .print-only { display: none; }
-@media print { .print-only { display: block; } .print-only h1 { font-size: 20px; } .print-only li { margin-bottom: 8px; } }
-/* Font variables are defined on <body> by next/font, so re-declare the stacks here where they resolve. */
-body {
-  --font-sans: var(--font-sans-src), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-mono-src), ui-monospace, monospace;
+
+@media print {
+  :root, :root.dark {
+    color-scheme: light;
+    --background: #fff; --foreground: #000; --muted: #f0f3f1; --muted-foreground: #33443d; --card: #fff; --border: #97a89e; --primary: #12453a; --primary-foreground: #fff; --accent: #7a4300; --ring: #7a4300;
+    --ok-bg: #d3ebdd; --ok-fg: #0f4429; --warn-bg: #f6e3b4; --warn-fg: #5c3f00; --bad-bg: #f4d4d0; --bad-fg: #7d1b12;
+  }
+  .no-print, header, aside, nav, footer, a[href="#main"] { display: none !important; }
+  body { background: #fff; color: #000; font-size: 11pt; }
+  main { padding: 0 !important; max-width: none !important; }
+  [data-print-flow], [data-print-flow] * { max-height: none !important; overflow: visible !important; }
+  .ticket { box-shadow: none; break-inside: auto; }
+  mark.ev, .badge { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .print-only { display: block; }
 }
-body { --font-display: var(--font-display-src), ui-sans-serif, system-ui, sans-serif; }

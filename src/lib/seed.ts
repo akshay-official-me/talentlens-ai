@@ -5,6 +5,8 @@ import { toRow } from "./score";
 import { decisionBasis, fingerprint } from "./derive";
 import type { Candidate, Decision, Req, Role, Status } from "./types";
 
+/** The member the one-click demo signs in as. */
+export const DEMO_USER = "u-1";
 export const SAMPLE_MEMBERS: Member[] = [
   { id: "u-1", name: "Jordan Ellis", email: "jordan@harbourline.example", role: "admin", status: "active" },
   { id: "u-2", name: "Morgan Reyes", email: "morgan@harbourline.example", role: "reviewer", status: "active" },
