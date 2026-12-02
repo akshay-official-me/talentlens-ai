@@ -1,4 +1,32 @@
-# QA report: talentlens-ai (final round)
+# QA report: talentlens-ai (last retest)
+
+Reviewed commit **d82a8f5** (code 8bc4c9c), live https://talentlens-ai-cy0.pages.dev, checked 3 Dec 2026 (IST) by QA & Security Engineer. Scope set by ULTRON: the three items below only.
+
+## Final verdict: PASS
+## Design review: no generic AI look: PASS (carried from 8a386ee; this change touches no interface code)
+
+| Item | Result |
+|---|---|
+| 1. The 9 failing birth-year lines | PASS (live): all 9 show as removed in the preview; no 1990, March or "12 03" in any mocked OpenAI, Anthropic or Gemini request |
+| 2. Full test suite | PASS: clean clone lint, type check, 314/314 unit, build, `npm audit` 0; browser tests 64 passed / 4 skipped (Firefox accessibility scan) both locally and against live. The local run was repeated on a fresh port after finding that an old leftover server on the default port 4474 gets reused (it serves the main folder's build, not the clean clone; this may also apply to the 8a386ee local run, not the live runs) |
+| 3. Edit and confirm before AI | PASS (live, mocked, all three providers, screening and interview questions): nothing sent before confirm; instructions and messages sent equal what was shown, edit included; key not saved or in URL; 0 page errors. Changed-input cases pass in the browser tests |
+
+Live matches the commit: 33 built JS/CSS files identical (3 build-id manifests have per-build paths); origin/main is d82a8f5. No secret patterns in the new commits.
+
+## Disclosed side effect: truthful
+"born" plus up to four capitalised words and a year is removed even in work text. Confirmed: `Born in Amazon Web Services, 2019` is removed (live); a five-word name (`Born in Amazon Web Services Cloud Practice, 2019`) and `born in the cloud migration` are kept.
+
+## Known gaps found, not blocking (outside this scope; no further round)
+- `Born in Newcastle upon Tyne, 1990` is still sent: a lowercase word inside the place name breaks the rule. 2f0d4e5 hid most of it, so this is a leftover of the 8a386ee regression that my 9 lines did not include. Covered only by the general "not exhaustive" wording; worth one README line. (Local probe of the live code.)
+- The side effect reaches slightly further than the README example: it can cross a full stop (`Born in AWS. Rebuilt 2019`), and a month-like word counts as a date without a year (`born in Amazon Web Services, 12 Marketplace integrations` leaves only "integrations"). Local probe.
+- Non-blocking items in the 8a386ee report below still stand.
+
+## Not verified
+Real AI call with a real key, WebKit/Safari, screen reader, Firefox accessibility scan, Lighthouse, physical printer, real PDF-extracted resumes, competitor claims, the Developer's 400-load hydration check.
+
+---
+
+# Earlier report (final round, commit 8a386ee; superseded)
 
 Reviewed commit **8a386ee** (app code 0894611), live https://talentlens-ai-cy0.pages.dev, checked 2 Dec 2026 by QA & Security Engineer.
 
