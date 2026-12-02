@@ -152,3 +152,10 @@ test("printing from the dark theme gives the whole signed report in dark text on
   await page.emulateMedia({ media: "print" });
   await expect(page.getByTestId("print-report")).toContainText("not signed off");
 });
+
+test("the app's own fonts load and are used", async ({ page }) => {
+  await page.goto("/");
+  const used = await page.evaluate(async () => { await document.fonts.ready; return { body: getComputedStyle(document.body).fontFamily, title: getComputedStyle(document.querySelector("h1")!).fontFamily }; });
+  expect(used.body).toContain("Public Sans");
+  expect(used.title).toContain("Bricolage Grotesque");
+});

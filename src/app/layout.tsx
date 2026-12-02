@@ -16,9 +16,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="h-full antialiased" suppressHydrationWarning>
+    <html lang="en" className={`${sans.variable} ${mono.variable} ${display.variable} h-full antialiased`} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: themeInitScript }} /></head>
-      <body className={`${sans.variable} ${mono.variable} ${display.variable} flex min-h-full flex-col`}>{children}</body>
+      <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );
 }
