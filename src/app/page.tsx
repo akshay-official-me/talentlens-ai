@@ -36,7 +36,7 @@ export default function Landing() {
           <g stroke="var(--muted-foreground)" strokeWidth="3" strokeLinecap="round"><path d="M24 58h180M24 76h140M24 94h160" /></g>
           <rect x="24" y="112" width="200" height="22" rx="5" fill="var(--warn-bg)" /><path d="M32 123h170" stroke="var(--warn-fg)" strokeWidth="3" strokeLinecap="round" />
           <circle cx="238" cy="128" r="30" fill="none" stroke="var(--accent)" strokeWidth="5" /><path d="M260 150l24 24" stroke="var(--accent)" strokeWidth="7" strokeLinecap="round" />
-          <rect x="200" y="22" width="100" height="26" rx="13" fill="var(--ok-bg)" stroke="var(--ok-fg)" strokeWidth="1.5" /><text x="250" y="39" textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--ok-fg)">✓ Evidence found</text>
+          <rect x="148" y="22" width="156" height="26" rx="13" fill="var(--ok-bg)" stroke="var(--ok-fg)" strokeWidth="1.5" /><text x="226" y="39" textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--ok-fg)">✓ Evidence found</text>
         </svg>
       </div>
 
