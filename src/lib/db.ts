@@ -1,4 +1,4 @@
-import { redact } from "./redact";
+import { redact, redactQuote } from "./redact";
 import { KEYWORDS, validateReqs } from "./score";
 import type { Candidate, Decision, Gender, Override, Req, ReqResult, ReqRow, Role, Run, Signoff, Status, Verdict, WordRule } from "./types";
 import { candPrint } from "./derive";
@@ -89,7 +89,7 @@ function runReq(raw: unknown): Req | null {
 /** Evidence is only believed when its quote really is in the redacted resume it was taken from. */
 function result(raw: unknown, req: Req, who: Candidate, current: boolean): ReqResult {
   const r = obj(raw), by = r.by === "llm" ? "llm" as const : "heuristic" as const;
-  const quote = typeof r.quote === "string" && r.quote.length <= MAX.quote ? redact(r.quote, who.name) : null;
+  const quote = typeof r.quote === "string" && r.quote.length <= MAX.quote ? redactQuote(r.quote, who.text, who.name) : null;
   const flat = (s: string) => s.replace(/\s+/g, " ").toLowerCase();
   const ok = r.reqId === req.id && isVerdict(r.verdict) && quote !== null && typeof r.why === "string"
     && (r.verdict === "none" || (quote.trim() !== "" && (!current || flat(redact(who.text, who.name)).includes(flat(quote)))));

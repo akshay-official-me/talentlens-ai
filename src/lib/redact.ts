@@ -205,6 +205,10 @@ export function redact(input: string, name: string): string {
   return v;
 }
 
+const oneSpace = (s: string) => s.replace(/\s+/g, " ").trim();
+/** A quote copied from the redacted resume stays exactly as it is (redacting a fragment again can read it differently); anything else is redacted. */
+export const redactQuote = (quote: string, resume: string, name: string) => (oneSpace(redact(resume, name)).includes(oneSpace(quote)) ? quote : redact(quote, name));
+
 /** Removes every known person's name and any contact detail from free text such as a reviewer's reason or a job title.
  *  Unlike redact() it leaves ordinary words about photos, dates or education alone. */
 export const redactNames = (text: string, people: Pick<Candidate, "name" | "text">[]) => people.reduce((s, p) => identity(s, p.text, p.name), identity(text, "", ""));

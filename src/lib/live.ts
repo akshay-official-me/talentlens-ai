@@ -1,6 +1,7 @@
 import type { Candidate, Req, ReqResult, Verdict } from "./types";
 import { completeChat, extractJSON, type LLMConfig } from "./llm";
 import { redact, redactNames } from "./redact";
+import { MAX } from "./db";
 
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
 
@@ -23,7 +24,7 @@ export function parseLive(reply: string, reqs: Req[], resume: string): ReqResult
     let verdict: Verdict = it && (it.verdict === "met" || it.verdict === "partial") ? it.verdict : "none";
     const quote = typeof it?.quote === "string" ? it.quote.trim() : "";
     let why = typeof it?.why === "string" ? it.why.slice(0, 300) : "";
-    if (verdict !== "none" && (!quote || quote.length > 600 || !hay.includes(norm(quote)))) { verdict = "none"; why = "The model's quote was not found in the resume, so it was ignored."; }
+    if (verdict !== "none" && (!quote || quote.length > MAX.quote || !hay.includes(norm(quote)))) { verdict = "none"; why = "The model's quote was not found in the resume, so it was ignored."; }
     return { reqId: r.id, verdict, quote: verdict === "none" ? "" : quote, why: why || (verdict === "none" ? "No evidence found." : ""), by: "llm" as const };
   });
 }

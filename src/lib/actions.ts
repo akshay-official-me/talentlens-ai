@@ -4,7 +4,7 @@ import { ensureWorkspace } from "./seed";
 import { screenRules } from "./screen";
 import { KEYWORDS, validateReqs } from "./score";
 import { applyFix, findBias, type BiasFlag } from "./bias";
-import { headerName, redact, sharesName } from "./redact";
+import { headerName, redact, redactQuote, sharesName } from "./redact";
 import type { Candidate, Decision, ReqRow, Role, Run, Status, Verdict, WordRule } from "./types";
 
 export type Result = { s: State; error?: string };
@@ -275,7 +275,7 @@ export function saveLive(s: State, id: string, key: string, engine: string, item
   if (screenKey(s, o.r) !== key) return fail(s, "The role or a resume changed while the model was answering, so nothing was saved. Run it again.");
   if (o.r.applicants.some((c) => !items[c])) return fail(s, "The model did not answer for every candidate, so nothing was saved.");
   const run: Run = { ...screenRules(s, o.r, now()), engine: { mode: "llm", label: engine.slice(0, 120) } };
-  run.items = Object.fromEntries(o.r.applicants.map((c) => [c, items[c].map((i) => ({ ...i, quote: redact(i.quote, s.people[c].name), why: redact(i.why, s.people[c].name) }))]));
+  run.items = Object.fromEntries(o.r.applicants.map((c) => [c, items[c].map((i) => ({ ...i, quote: redactQuote(i.quote, s.people[c].text, s.people[c].name), why: redact(i.why, s.people[c].name) }))]));
   return ok(saved(s, o.r, run));
 }
 
