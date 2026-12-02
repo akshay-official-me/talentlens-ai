@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Guarded } from "@/components/app/guarded";
+import { LiveText } from "@/components/app/live-text";
 import { LimitedArea } from "@/components/app/limited";
 import { DECISION_LABEL, DecisionChip, nameOf, Score, VERDICT_LABEL, VerdictBadge } from "@/components/app/parts";
 import { useAct, useWorkspace } from "@/components/app/workspace";
@@ -11,10 +12,10 @@ import { allowed, MAX, STATUSES, VERDICTS } from "@/lib/db";
 import { overrideApplies, overrideOf, scoreOf, screened, staleReason, verdictOf } from "@/lib/derive";
 import { safeText } from "@/lib/exporter";
 import { interviewGuide } from "@/lib/guide";
-import { completeChat } from "@/lib/llm";
+import { readChat } from "@/lib/llm";
 import { guideMessages } from "@/lib/live";
-import { redact } from "@/lib/redact";
-import type { Role, Verdict } from "@/lib/types";
+import { redact, redactNames } from "@/lib/redact";
+import { confidenceLabel, type Role, type Verdict } from "@/lib/types";
 
 export function CandidateCard({ r, cid, rank, startOpen }: { r: Role; cid: string; rank: number; startOpen: boolean }) {
   const { s } = useWorkspace();
@@ -59,6 +60,7 @@ export function CandidateCard({ r, cid, rank, startOpen }: { r: Role; cid: strin
                       <div className="flex flex-wrap items-center gap-2"><VerdictBadge v={v} /><span className="break-words font-semibold">{label}</span><span className="kicker">{q.kind === "must" ? "Must have" : "Nice to have"}</span></div>
                       {it.quote && <p className="mt-2 break-words text-sm"><mark className="ev">“{redact(it.quote, who.name)}”</mark></p>}
                       <p className="mt-1 break-words text-xs text-muted-foreground">{safeText(s, r, it.why)}{on && v !== it.verdict ? ` The tool said “${VERDICT_LABEL[it.verdict].toLowerCase()}”; a reviewer changed it.` : ""}</p>
+                      {confidenceLabel(it) && <p className="mt-1 text-xs text-muted-foreground">{confidenceLabel(it)}</p>}
                       {o?.v && !on && <p className="mt-1 text-xs text-amber">An earlier reviewer change no longer applies because the resume, requirement or evidence changed.</p>}
                       <div className="no-print mt-2 grid gap-2 sm:grid-cols-[13rem_minmax(0,1fr)]">
                         <label className="block"><span className="kicker mb-1 block">Reviewer verdict</span>
@@ -113,6 +115,7 @@ function Interview({ r, cid, name, canEdit }: { r: Role; cid: string; name: stri
   const { config } = useAISettings();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [stream, setStream] = useState("");
   const ctrl = useRef<AbortController | null>(null);
   useEffect(() => () => ctrl.current?.abort(), [config]);
   const who = s.people[cid];
@@ -121,13 +124,13 @@ function Interview({ r, cid, name, canEdit }: { r: Role; cid: string; name: stri
   const notes = r.notes[cid] ?? "";
   const ask = async () => {
     const c = new AbortController();
-    ctrl.current = c; setBusy(true); setError("");
+    ctrl.current = c; setBusy(true); setError(""); setStream("");
     try {
-      const reply = await completeChat(config!, guideMessages(r.run!.reqs, items, who), c.signal);
+      const reply = await readChat(config!, guideMessages(r.run!.reqs, items, who), (t) => setStream(redactNames(t, [who])), c.signal);
       if (!c.signal.aborted) act((x) => appendNotes(x, r.id, cid, `AI-suggested questions (check before use):\n${redact(reply.trim(), who.name)}`), "Added to your notes", true);
     } catch (e) {
       if (!c.signal.aborted) setError(`No questions added. ${e instanceof Error ? e.message : ""}`.slice(0, 300));
-    } finally { setBusy(false); }
+    } finally { setBusy(false); setStream(""); }
   };
   return (
     <details>
@@ -139,6 +142,7 @@ function Interview({ r, cid, name, canEdit }: { r: Role; cid: string; name: stri
         {guide.length > 0 && <Button variant="outline" onClick={() => act((x) => appendNotes(x, r.id, cid, safeText(s, r, guide.map((q, i) => `${i + 1}. ${q.q}`).join("\n"))), "Questions added to notes", true)}>Copy questions into notes</Button>}
         {config && <Button variant="outline" disabled={busy} onClick={ask}>{busy ? "Asking…" : "Suggest questions with my AI key"}</Button>}
       </div>}
+      {busy && stream && <LiveText label="Questions arriving from your model" text={stream} />}
       {error && <p role="alert" className="mt-2 text-sm text-amber">{error}</p>}
       <div className="mt-2">
         <Guarded key={String(r.blind)} r={r} label="Interview notes" value={notes}>

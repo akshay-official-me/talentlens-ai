@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { LiveText } from "@/components/app/live-text";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { nameOf, SampleChip } from "@/components/app/parts";
@@ -35,6 +36,7 @@ export function Candidates({ r, screening }: { r: Role; screening: Screening }) 
             {p && <><span role="status" className="text-sm">Asking the model: candidate {p.done + 1} of {p.total}</span><Button variant="outline" onClick={screening.cancel}>Cancel</Button></>}
             {canEdit && <Button variant="outline" disabled={!!p} onClick={() => { setPicked([]); setAdding(true); }}>Add candidates</Button>}
           </div>
+          {p && screening.stream && <LiveText label={`Reply arriving for candidate ${p.done + 1}`} text={screening.stream} />}
           {screening.error && <div role="alert" className="mt-2 text-sm text-amber"><p className="break-words">{screening.error}</p><Button variant="outline" className="mt-1" onClick={screening.rules}>Use the keyword matcher instead</Button></div>}
         </Card>
         {r.applicants.length === 0 ? <Empty title="No candidates yet" body="Pick people from the pool, or add a new resume." action={canEdit ? <><Button onClick={() => setAdding(true)}>Add candidates</Button><Link href="/app/talent/" className={linkCls}>Open the pool</Link></> : undefined} /> : (

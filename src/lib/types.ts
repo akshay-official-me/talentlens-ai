@@ -5,7 +5,14 @@ export type ReqRow = { id: string; label: string; kind: "must" | "nice"; kw: str
 export type Gender = "Woman" | "Man" | "Non-binary";
 /** age and gender exist only on fictional sample people, for the fairness panel. They are never used for scoring. */
 export type Candidate = { id: string; name: string; text: string; age?: number; gender?: Gender; isSample: boolean; createdAt: string; rev?: number };
-export type ReqResult = { reqId: string; verdict: Verdict; quote: string; why: string; by: "heuristic" | "llm" };
+/** For a model it is the model's own claim; for the keyword matcher, how much matched. Neither is a measured accuracy. */
+export type Confidence = "high" | "medium" | "low";
+export const asConfidence = (v: unknown): Confidence | undefined => (v === "high" || v === "medium" || v === "low" ? v : undefined);
+export type ReqResult = { reqId: string; verdict: Verdict; quote: string; why: string; by: "heuristic" | "llm"; confidence?: Confidence };
+export function confidenceLabel(it: ReqResult): string {
+  if (it.by === "llm") return it.confidence ? `Model’s own confidence: ${it.confidence} (not a measured accuracy)` : "Model gave no confidence";
+  return it.confidence ? `Match strength: ${{ high: "strong", medium: "moderate", low: "weak" }[it.confidence]} (keyword count, not accuracy)` : "";
+}
 export type Status = "undecided" | "shortlist" | "hold" | "declined";
 /** `on` ties a decision to the exact resume, requirements, evidence and score it was made on. */
 export type Decision = { status: Status; reason: string; on?: string; rev?: number; reasonRev?: number };

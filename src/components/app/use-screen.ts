@@ -5,6 +5,7 @@ import { saveLive, screenRole, startLive } from "@/lib/actions";
 import { useAISettings } from "@/lib/ai-settings";
 import { rowReqs } from "@/lib/derive";
 import { screenLive } from "@/lib/live";
+import { redactNames } from "@/lib/redact";
 import type { Run } from "@/lib/types";
 import { latest } from "@/lib/use-db";
 import { useAct } from "./workspace";
@@ -17,6 +18,7 @@ export function useScreen(roleId: string) {
   const toast = useToast();
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState("");
+  const [stream, setStream] = useState("");
   const ctrl = useRef<AbortController | null>(null);
   // Leaving the page, signing out or changing provider or key stops a run in flight.
   useEffect(() => () => { ctrl.current?.abort(); }, [config, roleId]);
@@ -36,7 +38,9 @@ export function useScreen(roleId: string) {
     try {
       for (const [i, cid] of st.role.applicants.entries()) {
         setProgress({ done: i, total });
-        items[cid] = await screenLive(config, st.role.jobText, rowReqs(st.role), snap.people[cid], c.signal);
+        setStream("");
+        const who = snap.people[cid];
+        items[cid] = await screenLive(config, st.role.jobText, rowReqs(st.role), who, c.signal, (t) => { if (!c.signal.aborted) setStream(redactNames(t, [who])); });
         if (c.signal.aborted) return;
       }
       act((x) => saveLive(x, roleId, st.key, `AI model ${provider} ${config.model}`, items), "Screened with your AI model");
@@ -44,8 +48,9 @@ export function useScreen(roleId: string) {
       if (!c.signal.aborted) setError(`The AI screen failed, so nothing was saved. ${e instanceof Error ? e.message : ""}`.slice(0, 400));
     } finally {
       setProgress(null);
+      setStream("");
     }
   };
   const cancel = () => { ctrl.current?.abort(); setProgress(null); toast("Cancelled. Nothing was saved."); };
-  return { run, rules, cancel, progress, error, live: mode === "byok" };
+  return { run, rules, cancel, progress, stream, error, live: mode === "byok" };
 }

@@ -78,30 +78,46 @@ async function ensureOk(res: Response) {
   throw new Error(`${res.status} from provider${res.status === 401 || res.status === 403 ? " (check your API key)" : ""}. ${detail}`);
 }
 
+/** What one stream event says about how the answer ended: finished properly, cut short, or nothing yet. */
+export function endOf(provider: Provider, j: unknown): "done" | "cut" | undefined {
+  const o = j as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  if (o?.error) throw new Error(`The provider reported an error: ${String(o.error.message ?? o.error.type ?? "unknown").slice(0, 200)}`);
+  const why: unknown = provider === "openai" ? o?.choices?.[0]?.finish_reason : provider === "anthropic" ? o?.delta?.stop_reason : o?.candidates?.[0]?.finishReason;
+  if (typeof why !== "string") return undefined;
+  return ["stop", "end_turn", "stop_sequence", "STOP"].includes(why) ? "done" : "cut";
+}
+
+/** Streams a reply. Throws unless the provider says the answer finished: half an answer is never passed off as a whole one. */
 export async function* streamChat(cfg: LLMConfig, msgs: Msg[], signal?: AbortSignal): AsyncGenerator<string> {
   const r = buildRequest(cfg, msgs, true);
   const res = await fetch(r.url, { method: "POST", headers: r.headers, body: JSON.stringify(r.body), signal });
   await ensureOk(res);
   const reader = res.body!.getReader();
   const dec = new TextDecoder();
-  let buf = "";
+  let buf = "", end: "done" | "cut" | undefined;
   for (;;) {
     const { done, value } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
+    buf += done ? `${dec.decode()}\n\n` : dec.decode(value, { stream: true });
     const { events, rest } = parseSSE(buf);
     buf = rest;
     for (const e of events) {
-      try { const t = extractText(cfg.provider, JSON.parse(e)); if (t) yield t; } catch { /* partial */ }
+      let j: unknown;
+      try { j = JSON.parse(e); } catch { continue; }
+      end = endOf(cfg.provider, j) ?? end;
+      const t = extractText(cfg.provider, j);
+      if (t) yield t;
     }
+    if (done) break;
   }
+  if (end === "cut") throw new Error("The model stopped before finishing its answer.");
+  if (!end) throw new Error("The connection ended before the answer was complete.");
 }
 
-export async function completeChat(cfg: LLMConfig, msgs: Msg[], signal?: AbortSignal): Promise<string> {
-  const r = buildRequest(cfg, msgs, false);
-  const res = await fetch(r.url, { method: "POST", headers: r.headers, body: JSON.stringify(r.body), signal });
-  await ensureOk(res);
-  return extractText(cfg.provider, await res.json());
+/** The whole reply, reporting the text so far as it arrives. */
+export async function readChat(cfg: LLMConfig, msgs: Msg[], onText: (soFar: string) => void, signal?: AbortSignal): Promise<string> {
+  let out = "";
+  for await (const t of streamChat(cfg, msgs, signal)) onText((out += t));
+  return out;
 }
 
 /** Pull the first JSON object out of a model reply (handles ```json fences and prose). */

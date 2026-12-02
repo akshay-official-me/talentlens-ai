@@ -1,7 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 import { IDENTITY, open, saved, signIn } from "./helpers";
 
-const reply = { choices: [{ message: { content: JSON.stringify({ items: [] }) } }] };
+const sse = (...events: object[]) => events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join("") + "data: [DONE]\n\n";
+const answer = (content: string, why = "stop") => sse({ choices: [{ delta: { content } }] }, { choices: [{ delta: {}, finish_reason: why }] });
+const reply = { body: answer(JSON.stringify({ items: [] })), contentType: "text/event-stream" };
 async function useKey(page: Page) {
   await page.getByRole("radio", { name: "Use my own key" }).click();
   await page.getByLabel("API key", { exact: true }).fill("sk-test-NOT-REAL-123");
@@ -9,7 +11,7 @@ async function useKey(page: Page) {
 
 test("what is sent to a provider carries no name or contact detail, with blind review off too", async ({ page }) => {
   const sent: string[] = [];
-  await page.route("https://api.openai.com/**", async (route) => { sent.push(route.request().postData() ?? ""); await route.fulfill({ json: reply, headers: { "access-control-allow-origin": "*" } }); });
+  await page.route("https://api.openai.com/**", async (route) => { sent.push(route.request().postData() ?? ""); await route.fulfill({ ...reply, headers: { "access-control-allow-origin": "*" } }); });
   await signIn(page);
   await open(page, "ro-1");
   await page.getByRole("switch", { name: "Blind review" }).uncheck();
@@ -56,4 +58,50 @@ test("the AI key is forgotten on provider switch and sign-out, and never saved",
   await page.getByRole("link", { name: "Settings" }).first().click();
   await expect(page.getByRole("radiogroup", { name: "AI mode" })).toBeVisible();
   await expect(key).toHaveCount(0);
+});
+
+test("a reply cut off part way is not saved", async ({ page }) => {
+  await page.route("https://api.openai.com/**", (route) => route.fulfill({ body: answer('{"items":[]}', "length"), contentType: "text/event-stream", headers: { "access-control-allow-origin": "*" } }));
+  await signIn(page);
+  await open(page, "ro-1");
+  const before = (await saved(page)).roles["ro-1"].run;
+  await useKey(page);
+  await page.getByRole("button", { name: "Screen again" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "stopped before finishing" })).toBeVisible();
+  expect((await saved(page)).roles["ro-1"].run).toEqual(before);
+});
+
+test("the reply shows as it streams in, and each result says how sure the model claimed to be", async ({ page }) => {
+  // A provider stand-in that holds each reply half sent until the test lets it finish.
+  await page.addInitScript(() => {
+    const real = window.fetch.bind(window);
+    const w = window as unknown as { finish: (() => void)[] };
+    w.finish = [];
+    window.fetch = async (input, init) => {
+      if (!String(input).startsWith("https://api.openai.com/")) return real(input, init);
+      const resume = /Resume:\n"""\n([\s\S]*?)\n"""/.exec(JSON.parse(String(init?.body)).messages[1].content)![1];
+      const quote = resume.split("\n").find((l) => l.length > 20)!;
+      const text = JSON.stringify({ items: [{ reqId: "r1", verdict: "met", quote, why: "Stated.", confidence: "medium" }, { reqId: "r2", verdict: "met", quote, why: "Stated." }] });
+      const send = (c: ReadableStreamDefaultController, e: object) => c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(e)}\n\n`));
+      return new Response(new ReadableStream({ start(c) {
+        send(c, { choices: [{ delta: { content: text.slice(0, 20) } }] });
+        w.finish.push(() => { send(c, { choices: [{ delta: { content: text.slice(20) }, finish_reason: "stop" }] }); c.close(); });
+      } }));
+    };
+  });
+  await signIn(page);
+  await open(page, "ro-1");
+  await useKey(page);
+  await page.getByRole("button", { name: "Screen again" }).click();
+  await expect(page.getByTestId("live-text")).toHaveText('{"items":[{"reqId":"');
+  await expect.poll(async () => {
+    await page.evaluate(() => (window as unknown as { finish: (() => void)[] }).finish.shift()?.());
+    return page.getByText(/Screened with your AI model/).count();
+  }, { intervals: [50] }).toBeGreaterThan(0);
+  await page.getByRole("button", { name: /^Review / }).first().click();
+  await expect(page.getByText("Model’s own confidence: medium (not a measured accuracy)").first()).toBeVisible();
+  await expect(page.getByText("Model gave no confidence").first()).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: /^Review / }).first().click();
+  await expect(page.getByText("Model’s own confidence: medium (not a measured accuracy)").first()).toBeVisible();
 });

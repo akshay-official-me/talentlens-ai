@@ -1,4 +1,4 @@
-import type { Req, ReqResult, ReqRow, Verdict } from "./types";
+import type { Confidence, Req, ReqResult, ReqRow, Verdict } from "./types";
 
 const WEAK = /(coursework|course\b|courses\b|familiar with|exposure to|learning|studying|certificate in|beginner|self-taught|currently)/i;
 const NEG = (kw: string) => new RegExp(`\\b(no|not|without|lack of|never)\\b[^.;]{0,25}${kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i");
@@ -51,7 +51,8 @@ export function screenHeuristic(text: string, reqs: Req[]): ReqResult[] {
       if (best.years >= r.minYears) why = `States ${best.years} years; the requirement is ${r.minYears}+.`;
       else { verdict = best.years * 2 < r.minYears ? "none" : "partial"; why = `States ${best.years} years; the requirement is ${r.minYears}+.`; }
     }
-    return { reqId: r.id, verdict, quote: verdict === "none" ? "" : best.line, why, by: "heuristic" as const };
+    const strength: Confidence = verdict === "partial" ? "low" : r.minYears || best.hits.length > 1 ? "high" : "medium";
+    return { reqId: r.id, verdict, quote: verdict === "none" ? "" : best.line, why, by: "heuristic" as const, ...(verdict === "none" ? {} : { confidence: strength }) };
   });
 }
 

@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { readChat, type Provider } from "../src/lib/llm";
+import { parseLive } from "../src/lib/live";
+import { screenHeuristic } from "../src/lib/score";
+import { confidenceLabel } from "../src/lib/types";
 import * as A from "../src/lib/actions";
 import { DAMAGED, type State } from "../src/lib/db";
 import { applyFix, findBias } from "../src/lib/bias";
@@ -103,5 +107,40 @@ describe("QA 7: one-click wording fixes keep sentences whole", () => {
   ]) it(before, () => expect(fixAll(before)).toBe(after));
   it("still flags advice-only phrases", () => {
     expect(findBias("We want a guru. He will help.").map((f) => [f.phrase, f.fix])).toEqual([["guru", ""], ["He", ""]]);
+  });
+});
+
+const stub = (events: object[]) => vi.stubGlobal("fetch", async () => new Response(events.map((e) => `data: ${JSON.stringify(e)}`).join("\n\n")));
+const openai = (content: string, finish_reason: string | null = null) => ({ choices: [{ delta: { content }, finish_reason }] });
+describe("QA 9: streamed replies and confidence", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const ask = (provider: Provider, seen: string[] = []) => readChat({ provider, apiKey: "k" }, [{ role: "user", content: "hi" }], (t) => seen.push(t));
+  it("reports text as it arrives, including a last event with no blank line after it", async () => {
+    stub([openai("Hel"), openai("lo", "stop")]);
+    const seen: string[] = [];
+    expect(await ask("openai", seen)).toBe("Hello");
+    expect(seen).toEqual(["Hel", "Hello"]);
+  });
+  for (const [what, provider, events, message] of [
+    ["openai length limit", "openai", [openai("half", "length")], /stopped before finishing/],
+    ["openai dropped connection", "openai", [openai("half")], /connection ended/],
+    ["anthropic token limit", "anthropic", [{ type: "content_block_delta", delta: { text: "half" } }, { type: "message_delta", delta: { stop_reason: "max_tokens" } }], /stopped before finishing/],
+    ["anthropic error event", "anthropic", [{ type: "error", error: { message: "Overloaded" } }], /Overloaded/],
+    ["gemini safety stop", "gemini", [{ candidates: [{ content: { parts: [{ text: "half" }] }, finishReason: "SAFETY" }] }], /stopped before finishing/],
+  ] as const) it(`refuses a partial answer: ${what}`, async () => { stub([...events]); await expect(ask(provider)).rejects.toThrow(message); });
+  for (const [provider, events] of [
+    ["anthropic", [{ type: "content_block_delta", delta: { text: "ok" } }, { type: "message_delta", delta: { stop_reason: "end_turn" } }]],
+    ["gemini", [{ candidates: [{ content: { parts: [{ text: "ok" }] }, finishReason: "STOP" }] }]],
+  ] as const) it(`accepts a finished ${provider} answer`, async () => { stub([...events]); expect(await ask(provider)).toBe("ok"); });
+  const reqs = [{ id: "r1", label: "SQL", kind: "must" as const, keywords: ["sql", "report"] }, { id: "r2", label: "Excel", kind: "nice" as const, keywords: ["excel"] }];
+  it("keeps only a confidence the model actually gave for a quote that holds", () => {
+    const reply = (q: string, confidence: unknown) => JSON.stringify({ items: [{ reqId: "r1", verdict: "met", quote: q, why: "x", confidence }] });
+    expect(parseLive(reply("Wrote SQL", "high"), reqs, "Wrote SQL daily")[0].confidence).toBe("high");
+    expect(parseLive(reply("Wrote SQL", 0.97), reqs, "Wrote SQL daily")[0].confidence).toBeUndefined();
+    expect(parseLive(reply("Invented", "high"), reqs, "Wrote SQL daily")[0].confidence).toBeUndefined();
+  });
+  it("labels keyword matches by strength, not accuracy", () => {
+    const got = screenHeuristic("Wrote SQL report packs\nCurrently learning Excel", reqs);
+    expect(got.map(confidenceLabel)).toEqual(["Match strength: strong (keyword count, not accuracy)", "Match strength: weak (keyword count, not accuracy)"]);
   });
 });
