@@ -204,3 +204,13 @@ describe("damaged saved data", () => {
     for (const raw of ["", "{", "null", "[]", '{"v":1}', '{"v":2,"members":"x"}']) expect(A.loadState(raw).order.length).toBe(3);
   });
 });
+
+describe("exported evidence", () => {
+  it("says whether each quoted line met the requirement or only partly", () => {
+    const s = fresh(), role = s.roles["ro-2"];
+    const all = shortlist(s, role).flatMap((x) => x.evidence);
+    expect(all.length).toBeGreaterThan(0);
+    expect(all.every((e) => e.verdict === "met" || e.verdict === "partial")).toBe(true);
+    expect(shortlistCsv(s, role)).toContain("(met):");
+  });
+});

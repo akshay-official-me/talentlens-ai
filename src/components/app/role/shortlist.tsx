@@ -11,7 +11,7 @@ import { formatTime } from "@/lib/dates";
 import { allowed, me, type State } from "@/lib/db";
 import { blockersFor, fingerprint, openCandidates, ranked, staleReason, verdictOf } from "@/lib/derive";
 import { download, slug } from "@/lib/download";
-import { safeText, shortlist, shortlistCsv } from "@/lib/exporter";
+import { evidenceNote, safeText, shortlist, shortlistCsv } from "@/lib/exporter";
 import { redact } from "@/lib/redact";
 import { encodeShare, summaryOf } from "@/lib/share";
 import type { Role } from "@/lib/types";
@@ -26,7 +26,7 @@ function Rows({ s, r }: { s: State; r: Role }) {
     <ol className="mt-3 space-y-3">{rows.map((x) => (
       <li key={x.id} className="rounded-xl border border-border p-3">
         <div className="flex items-center gap-3"><Score value={x.score} size={48} /><div className="min-w-0"><p className="break-words font-semibold">{x.rank}. {x.name}</p><p className="whitespace-pre-wrap break-words text-sm">{x.reason || <span className="text-amber">No reason written</span>}</p></div></div>
-        <ul className="mt-2 space-y-1 text-xs">{x.evidence.map((e) => <li key={e.label} className="break-words"><b>{e.label}:</b> <mark className="ev">“{e.quote}”</mark></li>)}</ul>
+        <ul className="mt-2 space-y-1 text-xs">{x.evidence.map((e) => <li key={e.label} className="break-words"><b>{e.label} ({evidenceNote(e.verdict)}):</b> <mark className="ev">“{e.quote}”</mark></li>)}</ul>
         {x.missing.length > 0 && <p className="mt-1 break-words text-xs text-muted-foreground">Not evidenced: {x.missing.join("; ")}</p>}
       </li>
     ))}</ol>
