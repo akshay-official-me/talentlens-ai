@@ -1,6 +1,9 @@
-import type { Candidate, Job, Req } from "./types";
+import type { Candidate, Req } from "./types";
 
-export const SAMPLE_JOB: Job = {
+/** Everything here is invented for the demo: the companies, the agency and every person. */
+type Sample = Pick<Candidate, "id" | "name" | "age" | "gender" | "text">;
+
+export const SAMPLE_JOB = {
   title: "Senior Supply Chain Data Analyst",
   company: "Brightwell Freight Systems",
   agency: "Harbourline Talent",
@@ -28,7 +31,7 @@ export const SAMPLE_REQS: Req[] = [
 
 const R = (name: string, contact: string, extra: string, body: string) => `${name}\n${contact}\n${extra}\n\n${body}`;
 
-export const SAMPLE_CANDIDATES: Candidate[] = [
+export const SAMPLE_CANDIDATES: Sample[] = [
   { id: "C-01", name: "Priya Raghunathan", age: 34, gender: "Woman", text: R("Priya Raghunathan", "priya.raghunathan@example.test | +44 20 7946 0101 | Leeds", "Photo: attached (headshot.jpg)",
 `Summary
 - Senior data analyst with 7 years in analytics roles, the last 4 inside freight and logistics.
@@ -118,4 +121,63 @@ Skills
 - Logistics, supply chain, Excel dashboards, SQL coursework
 Education
 - Diploma in Transport Management, 1989`) },
+];
+
+export const WAREHOUSE_JOB = {
+  title: "Warehouse Operations Coordinator",
+  company: "Calder Cold Storage",
+  agency: "Harbourline Talent",
+  location: "Wakefield, UK (on site)",
+  text: `Warehouse Operations Coordinator, Calder Cold Storage (hiring via Harbourline Talent)
+
+You will plan daily dock slots, keep stock records accurate in the warehouse management system and coordinate shift handovers.
+
+Requirements: 2+ years in warehouse or transport operations. Hands-on use of a warehouse management system. Confident with Excel.
+Nice to have: health and safety training, and experience coordinating shift teams.`,
+};
+export const WAREHOUSE_REQS: Req[] = [
+  { id: "r1", label: "2+ years in warehouse or transport operations", kind: "must", keywords: ["warehouse", "transport", "dispatch"], minYears: 2 },
+  { id: "r2", label: "Warehouse management system", kind: "must", keywords: ["wms", "warehouse management system", "stock system"] },
+  { id: "r3", label: "Excel", kind: "must", keywords: ["excel", "spreadsheet"] },
+  { id: "r4", label: "Health and safety training", kind: "nice", keywords: ["iosh", "health and safety", "forklift"] },
+  { id: "r5", label: "Coordinates shift teams", kind: "nice", keywords: ["shift", "rota", "handover"] },
+];
+export const WAREHOUSE_CANDIDATES: Sample[] = [
+  { id: "C-09", name: "Hannah Brierley", age: 33, gender: "Woman", text: R("Hannah Brierley", "hannah.brierley@example.test | 01924 496 0109 | Wakefield", "", `Experience
+- 6 years in warehouse operations, most recently coordinating the night shift handover at a chilled depot.
+- Daily user of the warehouse management system (WMS) for stock adjustments and cycle counts.
+- Built Excel trackers for dock slot adherence.
+Training
+- IOSH health and safety certificate`) },
+  { id: "C-10", name: "Kofi Mensah-Hart", age: 44, gender: "Man", text: R("Kofi Mensah-Hart", "kofi.mh@example.test | 01924 496 0110 | Leeds", "Age: 44", `Experience
+- 8 years in transport and dispatch roles for a food distributor.
+- Planned the weekly rota and shift cover for 14 drivers.
+- Maintained load sheets in Excel.
+Training
+- Forklift refresher course, currently studying for a stock system qualification`) },
+  { id: "C-11", name: "Lucia Ferretti", age: 27, gender: "Woman", text: R("Lucia Ferretti", "lucia.ferretti@example.test | 01924 496 0111 | Bradford", "Photo: attached (lucia.jpg)", `Experience
+- 1 year in a warehouse admin role.
+- Entered goods-in records into the WMS.
+- Comfortable with Excel lookups and pivot tables.`) },
+  { id: "C-12", name: "Owen Pritchard", age: 55, gender: "Man", text: R("Owen Pritchard", "owen.pritchard@example.test | 01924 496 0112 | Barnsley", "", `Experience
+- 15 years in warehouse supervision across ambient and chilled sites.
+- Ran shift handover briefings and wrote the site rota.
+- Used a paper stock book before the site moved to a stock system, which I helped test.
+Training
+- Health and safety lead for the site`) },
+];
+export const SUPPORT_JOB = {
+  title: "Customer Support Team Lead",
+  company: "Lumen Parcel Lockers",
+  agency: "Harbourline Talent",
+  location: "Remote (UK)",
+  text: `Customer Support Team Lead, Lumen Parcel Lockers (hiring via Harbourline Talent)
+
+You will lead a team of eight support agents and own response times.
+
+We want a digital native with a young, energetic style who will fit our culture. Native English speaker preferred. Please include a photo with your application.`,
+};
+export const SUPPORT_REQS: Req[] = [
+  { id: "r1", label: "2+ years leading a support team", kind: "must", keywords: ["support", "service desk"], minYears: 2 },
+  { id: "r2", label: "Ticketing tools", kind: "nice", keywords: ["zendesk", "freshdesk", "ticket"] },
 ];

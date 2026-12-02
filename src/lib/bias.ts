@@ -1,3 +1,4 @@
+import type { WordRule } from "./types";
 export type BiasRule = { id: string; re: RegExp; category: string; why: string; fix: string };
 export type BiasFlag = { ruleId: string; phrase: string; category: string; why: string; fix: string; index: number };
 
@@ -16,17 +17,29 @@ export const RULES: BiasRule[] = [
   { id: "max-exp", re: /\b(no more than|maximum of|max\.?)\s*\d+\s*years/i, category: "Age", why: "A cap on experience is an age proxy.", fix: "" },
 ];
 
-export function findBias(text: string): BiasFlag[] {
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export const customRules = (list: WordRule[]): BiasRule[] => list.filter((r) => r.enabled && r.phrase.trim()).map((r) => ({
+  id: r.id, category: r.category.trim() || "Team rule", why: r.why.trim() || "Flagged by a rule your team added.", fix: r.fix,
+  re: new RegExp(`(?<![\\p{L}\\p{N}])${esc(r.phrase.trim()).replace(/\s+/g, "\\s+")}(?![\\p{L}\\p{N}])`, "iu"),
+}));
+
+export function findBias(text: string, extra: WordRule[] = []): BiasFlag[] {
   const flags: BiasFlag[] = [];
-  for (const r of RULES) {
-    for (const m of text.matchAll(new RegExp(r.re.source, "gi"))) flags.push({ ruleId: r.id, phrase: m[0].trim(), category: r.category, why: r.why, fix: r.fix, index: m.index ?? 0 });
+  for (const r of [...RULES, ...customRules(extra)]) {
+    for (const m of text.matchAll(new RegExp(r.re.source, r.re.unicode ? "giu" : "gi"))) {
+      const phrase = m[0].trim();
+      flags.push({ ruleId: r.id, phrase, category: r.category, why: r.why, fix: r.fix, index: m.index + m[0].indexOf(phrase) });
+    }
   }
   // keep one flag per overlapping span: "young, energetic" beats a lone "energetic"
-  return flags.filter((f, i) => !flags.some((g, j) => j !== i && g.index <= f.index && g.index + g.phrase.length >= f.index + f.phrase.length && g.phrase.length > f.phrase.length)).sort((a, b) => a.index - b.index);
+  const covers = (g: BiasFlag, f: BiasFlag) => g.index <= f.index && g.index + g.phrase.length >= f.index + f.phrase.length;
+  return flags.filter((f, i) => !flags.some((g, j) => j !== i && covers(g, f) && (g.phrase.length > f.phrase.length || j < i))).sort((a, b) => a.index - b.index);
 }
 
+/** Rewrites exactly the flagged occurrence. Returns the text unchanged if it has moved since the flag was shown. */
 export function applyFix(text: string, f: BiasFlag): string {
-  const i = text.toLowerCase().indexOf(f.phrase.toLowerCase());
-  if (i < 0) return text;
-  return (text.slice(0, i) + f.fix + text.slice(i + f.phrase.length)).replace(/[ \t]{2,}/g, " ").replace(/ ([.,;])/g, "$1");
+  if (text.slice(f.index, f.index + f.phrase.length) !== f.phrase) return text;
+  let before = text.slice(0, f.index), after = text.slice(f.index + f.phrase.length);
+  if (!f.fix) { if (/[ \t]$/.test(before) && /^([ \t.,;]|$)/.test(after)) before = before.replace(/[ \t]+$/, ""); if (!before || /\n$/.test(before)) after = after.replace(/^[ \t]+/, ""); }
+  return before + f.fix + after;
 }

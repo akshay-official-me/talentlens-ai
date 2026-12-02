@@ -1,13 +1,14 @@
-import type { Req, ReqResult, Verdict } from "./types";
+import type { Req, ReqResult, ReqRow, Verdict } from "./types";
 
 const WEAK = /(coursework|course\b|courses\b|familiar with|exposure to|learning|studying|certificate in|beginner|self-taught|currently)/i;
 const NEG = (kw: string) => new RegExp(`\\b(no|not|without|lack of|never)\\b[^.;]{0,25}${kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i");
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 export const clean = (l: string) => l.replace(/^[\s\-*•·]+/, "").trim();
 
-export function cleanKeywords(raw: string): string[] {
-  return [...new Set(raw.split(/[,;\n]/).map((k) => k.trim().toLowerCase()).filter(Boolean))].slice(0, 12);
-}
+export const keywordList = (raw: string): string[] => [...new Set(raw.split(/[,;\n]/).map((k) => k.trim().toLowerCase()).filter(Boolean))];
+export const KEYWORDS = 12;
+export const toReq = (e: ReqRow): Req => ({ id: e.id, label: e.label.trim(), kind: e.kind, keywords: keywordList(e.kw), ...(e.minYears ? { minYears: Number(e.minYears) } : {}) });
+export const toRow = (r: Req): ReqRow => ({ id: r.id, label: r.label, kind: r.kind, kw: r.keywords.join(", "), minYears: r.minYears ? String(r.minYears) : "" });
 
 /** Deterministic, explainable matcher. Not an AI model: it finds resume lines that mention a requirement's keywords. */
 export function screenHeuristic(text: string, reqs: Req[]): ReqResult[] {
@@ -29,9 +30,9 @@ export function screenHeuristic(text: string, reqs: Req[]): ReqResult[] {
     let why = `Matched ${best.hits.map((h) => `"${h}"`).join(", ")}${best.weak ? ", but the wording is about learning or exposure" : ""}.`;
     if (r.minYears) {
       if (best.years >= r.minYears) why = `States ${best.years} years; the requirement is ${r.minYears}+.`;
-      else { verdict = "partial"; why = `States ${best.years} years; the requirement is ${r.minYears}+.`; }
+      else { verdict = best.years * 2 < r.minYears ? "none" : "partial"; why = `States ${best.years} years; the requirement is ${r.minYears}+.`; }
     }
-    return { reqId: r.id, verdict, quote: best.line, why, by: "heuristic" as const };
+    return { reqId: r.id, verdict, quote: verdict === "none" ? "" : best.line, why, by: "heuristic" as const };
   });
 }
 
@@ -54,6 +55,7 @@ export function validateReqs(reqs: Req[]): string[] {
   if (reqs.length > 12) e.push("Use at most 12 requirements.");
   reqs.forEach((r, i) => {
     if (!r.label.trim()) e.push(`Requirement ${i + 1} needs a name.`);
+    if (r.keywords.length > KEYWORDS) e.push(`Requirement "${r.label || i + 1}" has ${r.keywords.length} keywords; use at most ${KEYWORDS}.`);
     if (!r.keywords.length) e.push(`Requirement "${r.label || i + 1}" needs at least one keyword.`);
   });
   return e;

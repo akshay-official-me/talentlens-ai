@@ -1,6 +1,7 @@
 "use client";
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { DEFAULT_MODELS, type LLMConfig, type Provider } from "./llm";
+import { useDb } from "./use-db";
 
 type Mode = "demo" | "byok";
 type Ctx = {
@@ -19,11 +20,20 @@ export function AISettingsProvider({ children }: { children: ReactNode }) {
   const [provider, setProviderRaw] = useState<Provider>("openai");
   const [apiKey, setApiKey] = useState("");
   const [model, setModel] = useState("");
-  const setProvider = (p: Provider) => { setProviderRaw(p); setModel(""); };
+  // The key belongs to one session: sign-out, a switch of person or a reset forgets it, whichever screen caused it.
+  const [db] = useDb();
+  const session = db ? db.me : undefined;
+  const [owner, setOwner] = useState(session);
+  if (session !== undefined && session !== owner) {
+    setOwner(session);
+    if (owner) { setMode("demo"); setProviderRaw("openai"); setApiKey(""); setModel(""); }
+  }
+  // A key belongs to one provider and must never be sent to another.
+  const setProvider = useCallback((p: Provider) => { if (p === provider) return; setProviderRaw(p); setModel(""); setApiKey(""); }, [provider]);
   const value = useMemo<Ctx>(() => ({
     mode, setMode, provider, setProvider, apiKey, setApiKey, model, setModel,
     config: mode === "byok" && apiKey.trim() ? { provider, apiKey: apiKey.trim(), model: model || DEFAULT_MODELS[provider] } : null,
-    }), [mode, provider, apiKey, model]);
+    }), [mode, provider, apiKey, model, setProvider]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }
 export function useAISettings() {
