@@ -16,7 +16,9 @@ export function BiasPanel({ text, rules, onFix, disabled }: { text: string; rule
           <li key={`${f.ruleId}-${f.index}`} className="rounded-lg border border-border p-3 text-sm">
             <p className="break-words"><mark className="ev">{f.phrase}</mark> <span className="kicker">{f.category}</span></p>
             <p className="mt-1 break-words text-muted-foreground">{f.why}</p>
-            {onFix && <Button variant="outline" className="mt-2 max-w-full whitespace-normal text-left" disabled={disabled} aria-label={`${f.fix ? `Replace “${f.phrase}” with “${f.fix}”` : `Remove “${f.phrase}”`}`} onClick={() => onFix(f)}>{f.fix ? `Replace with “${f.fix}”` : "Remove phrase"}</Button>}
+            {onFix && (f.fix
+              ? <Button variant="outline" className="mt-2 max-w-full whitespace-normal text-left" disabled={disabled} aria-label={`Replace “${f.phrase}” with “${f.fix}”`} onClick={() => onFix(f)}>Replace with “{f.fix}”</Button>
+              : <p className="mt-2 text-muted-foreground">No safe one-click rewrite: edit this sentence yourself.</p>)}
           </li>
         ))}
       </ul>

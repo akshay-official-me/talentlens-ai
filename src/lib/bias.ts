@@ -1,19 +1,26 @@
 import type { WordRule } from "./types";
-export type BiasRule = { id: string; re: RegExp; category: string; why: string; fix: string };
+/** `fix` may depend on the sentence around the phrase; an empty result means there is no safe one-click rewrite, only advice. */
+export type BiasRule = { id: string; re: RegExp; category: string; why: string; fix: string | ((phrase: string, before: string, after: string) => string) };
 export type BiasFlag = { ruleId: string; phrase: string; category: string; why: string; fix: string; index: number };
 
+/** A noun phrase can only be swapped where nothing that depends on it follows ("digital native culture" cannot). */
+const ENDS = /^\s*($|[.,;:!?)\n]|(who|and|or|to|with|is|are|matters)\b)/i;
+const person = (one: string, many: string) => (phrase: string, _: string, after: string) => (!ENDS.test(after) ? "" : /s$/i.test(phrase) ? many : /^an? /i.test(phrase) ? one : "");
+const AFTER_BE = /\b(be|is|are)\s+$/i;
+const someone = person("someone fluent in English", "people fluent in English");
+
 export const RULES: BiasRule[] = [
-  { id: "young", re: /\byoung(,\s*|\s+and\s+)?(energetic|dynamic)?/i, category: "Age", why: "Describes the team by age; discourages older applicants.", fix: "collaborative" },
+  { id: "young", re: /\byoung(?:(?:,\s*|\s+and\s+)(?:energetic|dynamic))?\b/i, category: "Age", why: "Describes the team by age; discourages older applicants.", fix: "collaborative" },
   { id: "energetic", re: /\b(energetic|high[- ]energy)\b/i, category: "Age", why: "Energy is often read as a proxy for youth.", fix: "motivated" },
-  { id: "digital-native", re: /\b(a )?digital natives?\b/i, category: "Age", why: "Implies a birth-year cohort. State the tool skills you need.", fix: "someone comfortable with modern data tools" },
-  { id: "recent-grad", re: /\b(a )?(recent|new|fresh)\s+graduates?\b/i, category: "Age", why: "Excludes experienced applicants and tracks age.", fix: "someone at any career stage" },
-  { id: "culture-fit", re: /\b(a (great|good|strong) )?culture[- ]fit\b/i, category: "Similarity bias", why: "Vague and tends to favour people like the current team.", fix: "a strong match with our stated team values" },
-  { id: "rockstar", re: /\b(rock\s?star|ninja|guru)\b/i, category: "Gender-coded", why: "Masculine-coded wording lowers applications from women.", fix: "skilled" },
-  { id: "native-speaker", re: /\b(a )?native (english )?speakers?\b/i, category: "National origin", why: "Asks for origin, not skill. State the language level needed.", fix: "fluent in English" },
+  { id: "digital-native", re: /\b(a )?digital natives?\b/i, category: "Age", why: "Implies a birth-year cohort. State the tool skills you need.", fix: person("someone comfortable with modern data tools", "people comfortable with modern data tools") },
+  { id: "recent-grad", re: /\b(a )?(recent|new|fresh)\s+graduates?\b/i, category: "Age", why: "Excludes experienced applicants and tracks age.", fix: person("someone at any career stage", "people at any career stage") },
+  { id: "culture-fit", re: /\b(a )?((great|good|strong) )?culture[- ]fit\b/i, category: "Similarity bias", why: "Vague and tends to favour people like the current team.", fix: (p, _, after) => (!ENDS.test(after) ? "" : /^a /i.test(p) ? "a strong match with our stated team values" : "alignment with our stated team values") },
+  { id: "rockstar", re: /\b(rock\s?star|ninja|guru)\b/i, category: "Gender-coded", why: "Masculine-coded wording lowers applications from women. Name the skill or role you mean.", fix: "" },
+  { id: "native-speaker", re: /\b(a )?native (english )?speakers?\b/i, category: "National origin", why: "Asks for origin, not skill. State the language level needed.", fix: (p, before, after) => (AFTER_BE.test(before) && ENDS.test(after) && !/s$/i.test(p) ? "fluent in English" : someone(p, before, after)) },
   { id: "photo", re: /\b(include|attach|send)\b[^.]{0,20}\b(photo|photograph|headshot)\b/i, category: "Appearance", why: "A photo adds no job-relevant signal.", fix: "" },
   { id: "family", re: /\b(single|unmarried|no (young )?children|without family commitments)\b/i, category: "Family status", why: "Family status must not be a criterion.", fix: "" },
-  { id: "physical", re: /\b(able-bodied|physically fit|healthy and fit)\b/i, category: "Disability", why: "Only list physical demands that are essential to the role.", fix: "able to perform the essential duties listed" },
-  { id: "he", re: /\b(he|his|him)\b(?=[^.]{0,40}\b(will|should|must|is)\b)/i, category: "Gender-coded", why: "Gendered pronoun for the role.", fix: "they" },
+  { id: "physical", re: /\b(able-bodied|physically fit|healthy and fit)\b/i, category: "Disability", why: "Only list physical demands that are essential to the role.", fix: (_, before, after) => (/\b(be|is|are|and)\s+$/i.test(before) && /^\s*($|[.,;:!?)\n])/.test(after) ? "able to perform the essential duties listed" : "") },
+  { id: "he", re: /\b(he|his|him)\b(?=[^.]{0,40}\b(will|should|must|is)\b)/i, category: "Gender-coded", why: "Gendered pronoun for the role. Rewrite the sentence with “you” or “they”, matching the verb.", fix: "" },
   { id: "max-exp", re: /\b(no more than|maximum of|max\.?)\s*\d+\s*years/i, category: "Age", why: "A cap on experience is an age proxy.", fix: "" },
 ];
 
@@ -27,8 +34,20 @@ export function findBias(text: string, extra: WordRule[] = []): BiasFlag[] {
   const flags: BiasFlag[] = [];
   for (const r of [...RULES, ...customRules(extra)]) {
     for (const m of text.matchAll(new RegExp(r.re.source, r.re.unicode ? "giu" : "gi"))) {
-      const phrase = m[0].trim();
-      flags.push({ ruleId: r.id, phrase, category: r.category, why: r.why, fix: r.fix, index: m.index + m[0].indexOf(phrase) });
+      let phrase = m[0].trim();
+      let index = m.index + m[0].indexOf(phrase);
+      let fix = typeof r.fix === "string" ? r.fix : r.fix(phrase, text.slice(0, index), text.slice(index + phrase.length));
+      if (fix) {
+        if (/^\p{Lu}/u.test(phrase)) fix = fix[0].toUpperCase() + fix.slice(1);
+        // "an energetic" must become "a motivated", so a wrong article is rewritten along with the phrase
+        const art = /(?<![\p{L}])(an?)([ \t]+)$/iu.exec(text.slice(0, index));
+        const want = /^[aeiou]/i.test(fix) ? "an" : "a";
+        if (art && art[1].toLowerCase() !== want) {
+          phrase = art[0] + phrase; index -= art[0].length;
+          fix = (art[1][0] === "A" ? want[0].toUpperCase() + want.slice(1) : want) + art[2] + fix.toLowerCase();
+        }
+      }
+      flags.push({ ruleId: r.id, phrase, category: r.category, why: r.why, fix, index });
     }
   }
   // keep one flag per overlapping span: "young, energetic" beats a lone "energetic"
@@ -38,8 +57,6 @@ export function findBias(text: string, extra: WordRule[] = []): BiasFlag[] {
 
 /** Rewrites exactly the flagged occurrence. Returns the text unchanged if it has moved since the flag was shown. */
 export function applyFix(text: string, f: BiasFlag): string {
-  if (text.slice(f.index, f.index + f.phrase.length) !== f.phrase) return text;
-  let before = text.slice(0, f.index), after = text.slice(f.index + f.phrase.length);
-  if (!f.fix) { if (/[ \t]$/.test(before) && /^([ \t.,;]|$)/.test(after)) before = before.replace(/[ \t]+$/, ""); if (!before || /\n$/.test(before)) after = after.replace(/^[ \t]+/, ""); }
-  return before + f.fix + after;
+  if (!f.fix || text.slice(f.index, f.index + f.phrase.length) !== f.phrase) return text;
+  return text.slice(0, f.index) + f.fix + text.slice(f.index + f.phrase.length);
 }

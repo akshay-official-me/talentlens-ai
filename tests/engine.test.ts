@@ -74,19 +74,19 @@ describe("blind mode leaks no name fragment", () => {
 });
 
 describe("bias check on the job ad", () => {
-  it("one-click rewrites of all six give grammatical text", () => {
+  it("one-click rewrites give grammatical text and leave only the advice-only phrase", () => {
     let t = SAMPLE_JOB.text;
-    for (let i = 0; i < 12 && findBias(t).length; i++) t = applyFix(t, findBias(t)[0]);
-    expect(findBias(t)).toEqual([]);
+    for (let i = 0; i < 12; i++) { const f = findBias(t).find((x) => x.fix); if (!f) break; t = applyFix(t, f); }
+    expect(findBias(t).map((f) => f.phrase)).toEqual(["rockstar"]);
     expect(t).toContain("we are a collaborative team and want someone comfortable with modern data tools who is a strong match with our stated team values.");
-    expect(t).toContain("Our ideal skilled analyst is fluent in English, ideally someone at any career stage who can keep up with the pace.");
+    expect(t).toContain("Our ideal rockstar analyst is fluent in English, ideally someone at any career stage who can keep up with the pace.");
   });
   it("flags every match of a rule, not only the first", () => {
     expect(findBias("A ninja and a rockstar wanted.").filter((f) => f.ruleId === "rockstar")).toHaveLength(2);
   });
   it("rewrites the occurrence that was clicked, not the first one", () => {
-    const t = "A rockstar team seeks a rockstar.";
-    expect(applyFix(t, findBias(t)[1])).toBe("A rockstar team seeks a skilled analyst.".replace("skilled analyst", findBias(t)[1].fix));
+    const t = "Culture fit matters. We value culture fit.";
+    expect(applyFix(t, findBias(t)[1])).toBe("Culture fit matters. We value alignment with our stated team values.");
   });
   it("does nothing if the text moved since the flag", () => {
     const f = findBias("A rockstar.")[0];
@@ -102,9 +102,9 @@ describe("bias check on the job ad", () => {
     expect(flags.map((f) => f.ruleId).sort()).toEqual(["culture-fit", "digital-native", "native-speaker", "recent-grad", "rockstar", "young"]);
   });
   it("applies a neutral rewrite and the flag disappears", () => {
-    const fixed = applyFix(SAMPLE_JOB.text, flags.find((f) => f.ruleId === "rockstar")!);
-    expect(fixed).toContain("skilled analyst");
-    expect(findBias(fixed).some((f) => f.ruleId === "rockstar")).toBe(false);
+    const fixed = applyFix(SAMPLE_JOB.text, flags.find((f) => f.ruleId === "young")!);
+    expect(fixed).toContain("a collaborative team");
+    expect(findBias(fixed).some((f) => f.ruleId === "young")).toBe(false);
   });
   it("is quiet on neutral wording", () => { expect(findBias("We are hiring an analyst who writes clear SQL.")).toEqual([]); });
 });

@@ -99,7 +99,7 @@ describe("QA 7: one-click wording fixes keep sentences whole", () => {
     ["Join our recent graduate scheme.", "Join our recent graduate scheme."],
     ["We want an able-bodied driver.", "We want an able-bodied driver."],
     ["Please attach a photo. Must be single with no children.", "Please attach a photo. Must be single with no children."],
-    ["Culture fit matters.", "Match with our stated team values matters."],
+    ["Culture fit matters.", "Alignment with our stated team values matters."],
   ]) it(before, () => expect(fixAll(before)).toBe(after));
   it("still flags advice-only phrases", () => {
     expect(findBias("We want a guru. He will help.").map((f) => [f.phrase, f.fix])).toEqual([["guru", ""], ["He", ""]]);
