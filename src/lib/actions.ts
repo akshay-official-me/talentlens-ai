@@ -1,4 +1,5 @@
-import { allowed, emptyCandDraft, emptyDraft, emptyRow, isObj, me, MAX, parseState, ROLE_LABEL, safeName, type CandDraft, type Draft, type MemberRole, type Permission, type State } from "./db";
+import { allowed, emptyCandDraft, emptyDraft, emptyRow, isObj, me, MAX, parseState, ROLE_LABEL, safeName, type CandDraft, type Draft, type Edit, type MemberRole, type Permission, type State } from "./db";
+import { outKey, type Kind } from "./outgoing";
 import { applied, blockersFor, decisionBasis, fingerprint, overrideBasis, rowReqs, screened, staleReason, untieDecisions } from "./derive";
 import { ensureWorkspace } from "./seed";
 import { screenRules } from "./screen";
@@ -186,7 +187,7 @@ export function deleteRole(s: State, id: string): Result {
   if (!r) return fail(s, GONE);
   const roles = { ...s.roles };
   delete roles[id];
-  return ok(addAudit({ ...s, roles, order: s.order.filter((i) => i !== id) }, "", "role deleted", `Deleted ${tag(r)}`));
+  return ok(addAudit({ ...s, roles, order: s.order.filter((i) => i !== id), outbox: forget(s.outbox, (rid) => rid === id) }, "", "role deleted", `Deleted ${tag(r)}`));
 }
 
 /* ---------- people ---------- */
@@ -226,7 +227,17 @@ export function deleteCandidate(s: State, id: string): Result {
   const people = { ...s.people };
   delete people[id];
   const roles = Object.fromEntries(Object.entries(s.roles).map(([k, r]) => [k, r.applicants.includes(id) ? without(r, id) : r]));
-  return ok(addAudit({ ...s, people, roles, peopleOrder: s.peopleOrder.filter((i) => i !== id) }, "", "candidate deleted", `Deleted candidate ${id} from this browser`));
+  return ok(addAudit({ ...s, people, roles, peopleOrder: s.peopleOrder.filter((i) => i !== id), outbox: forget(s.outbox, (_, cid) => cid === id) }, "", "candidate deleted", `Deleted candidate ${id} from this browser`));
+}
+const forget = (box: State["outbox"], gone: (rid: string, cid: string) => boolean) => Object.fromEntries(Object.entries(box).filter(([k]) => { const [rid, cid] = k.split("|"); return !gone(rid, cid); }));
+/** Keeps (or drops) a reviewer's edit of a message before it is sent. It changes no finding, decision or sign-off. */
+export function setOutgoing(s: State, id: string, cid: string, kind: Kind, edit: Edit | undefined): Result {
+  const o = open(s, id); if ("error" in o) return fail(s, o.error);
+  if (!o.r.applicants.includes(cid)) return fail(s, "That candidate is not on this role.");
+  const l = edit && long("The message", edit.text, MAX.outgoing); if (l) return fail(s, l);
+  const outbox = { ...s.outbox };
+  if (edit) outbox[outKey(id, cid, kind)] = edit; else delete outbox[outKey(id, cid, kind)];
+  return ok({ ...s, outbox });
 }
 function without(r: Role, cid: string): Role {
   const drop = <T,>(m: Record<string, T>) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== cid));
@@ -244,7 +255,7 @@ export function addApplicants(s: State, id: string, cids: string[]): Result {
 export function removeApplicant(s: State, id: string, cid: string): Result {
   const o = open(s, id); if ("error" in o) return fail(s, o.error);
   if (!o.r.applicants.includes(cid)) return fail(s, "That candidate is not on this role.");
-  return ok(addAudit(put(s, without(o.r, cid)), id, "applicant removed", `Removed candidate ${cid} from ${tag(o.r)}`));
+  return ok(addAudit({ ...put(s, without(o.r, cid)), outbox: forget(s.outbox, (rid, c) => rid === id && c === cid) }, id, "applicant removed", `Removed candidate ${cid} from ${tag(o.r)}`));
 }
 
 /* ---------- screening ---------- */
@@ -274,7 +285,9 @@ export function saveLive(s: State, id: string, key: string, engine: string, item
   const o = open(s, id); if ("error" in o) return fail(s, o.error);
   if (screenKey(s, o.r) !== key) return fail(s, "The role or a resume changed while the model was answering, so nothing was saved. Run it again.");
   if (o.r.applicants.some((c) => !items[c])) return fail(s, "The model did not answer for every candidate, so nothing was saved.");
-  const run: Run = { ...screenRules(s, o.r, now()), engine: { mode: "llm", label: engine.slice(0, 120) } };
+  const edited = o.r.applicants.filter((c) => items[c].some((i) => i.edited)).length;
+  const label = edited ? `${engine.slice(0, 80)}; text edited before sending (${edited})` : engine.slice(0, 120);
+  const run: Run = { ...screenRules(s, o.r, now()), engine: { mode: "llm", label } };
   run.items = Object.fromEntries(o.r.applicants.map((c) => [c, items[c].map((i) => ({ ...i, quote: redactQuote(i.quote, s.people[c].text, s.people[c].name), why: redact(i.why, s.people[c].name) }))]));
   return ok(saved(s, o.r, run));
 }
@@ -515,6 +528,7 @@ function typed(s: State): Map<string, string> {
     for (const [c, n] of Object.entries(r.notes)) add(at("Interview notes", c), n);
     for (const [c, m] of Object.entries(r.overrides)) for (const [q, o] of Object.entries(m)) add(at(`Reviewer note on ${q}`, c), o.note);
   }
+  for (const [k, e] of Object.entries(s.outbox)) add(`Edited outgoing message (${k.split("|").join(", ")})`, e.text);
   add("New role draft: title", s.draft.title);
   add("New role draft: job ad", s.draft.jobText);
   add("New candidate draft: name", s.candDraft.name);
@@ -528,7 +542,7 @@ function missing(before: State, after: State, result: State): string {
 }
 export function undoChange(current: State, before: State, after: State): Result & { skipped: number; lost: string } {
   if (!current.me || current.me !== after.me || !allowed(current, "edit")) return { s: current, error: "Sign in as the same person to undo this.", skipped: 0, lost: "" };
-  const strip = (s: State) => ({ roles: s.roles, people: s.people, rules: s.rules, members: s.members, apiKeys: s.apiKeys, integrations: s.integrations, settings: s.settings, draft: s.draft, candDraft: s.candDraft });
+  const strip = (s: State) => ({ roles: s.roles, people: s.people, rules: s.rules, members: s.members, apiKeys: s.apiKeys, integrations: s.integrations, settings: s.settings, draft: s.draft, candDraft: s.candDraft, outbox: s.outbox });
   const skipped = { n: 0 };
   const r = revert(strip(before), strip(after), strip(current), skipped) as ReturnType<typeof strip>;
   const roles = Object.fromEntries(Object.entries(r.roles).map(([id, x]) => {

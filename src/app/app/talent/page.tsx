@@ -1,5 +1,5 @@
 "use client";
-import { REDACTION_NOTE } from "@/components/app/outgoing";
+import { REDACTION_NOTE } from "@/components/app/send-review";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";

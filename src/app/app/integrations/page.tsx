@@ -40,7 +40,7 @@ export default function Integrations() {
       </ul>
       <section aria-labelledby="ai-h" className="mt-6 max-w-xl">
         <h2 id="ai-h" className="mb-2 text-xl">AI provider</h2>
-        <AIModePanel liveText="The job ad, requirements and redacted resumes are sent to the provider you pick." />
+        <AIModePanel liveText="Before anything is sent you see the exact text for the provider you pick, can edit it, and confirm. It starts as the job ad, requirements and redacted resumes." />
       </section>
       <section aria-labelledby="keys-h" className="mt-6">
         <h2 id="keys-h" className="text-xl">API keys</h2>

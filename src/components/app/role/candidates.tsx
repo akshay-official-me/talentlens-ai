@@ -9,9 +9,7 @@ import { useAct, useWorkspace } from "@/components/app/workspace";
 import { AIModePanel } from "@/components/kit/ai-mode-panel";
 import { Button, Card, Dialog, Empty, linkCls, Note } from "@/components/kit/ui";
 import { addApplicants, setBlind } from "@/lib/actions";
-import { Outgoing, REDACTION_NOTE } from "@/components/app/outgoing";
-import { buildMessages } from "@/lib/live";
-import { rowReqs } from "@/lib/derive";
+import { REDACTION_NOTE, SendReview } from "@/components/app/send-review";
 import { allowed, MAX } from "@/lib/db";
 import { ranked, staleReason } from "@/lib/derive";
 import type { Role } from "@/lib/types";
@@ -35,11 +33,11 @@ export function Candidates({ r, screening }: { r: Role; screening: Screening }) 
         <Card bar={stale && r.applicants.length ? "var(--accent)" : "var(--primary)"}>
           <p className="text-sm" role="status">{!r.applicants.length ? "Add candidates to screen them against this role." : stale || `Screen is current. ${r.run!.engine.label}.`}</p>
           <div className="no-print mt-2 flex flex-wrap items-center gap-2">
-            {!p && <Button onClick={screening.run} disabled={!canEdit || !r.applicants.length}>{r.run ? "Screen again" : "Run the screen"}</Button>}
+            {!p && <Button id="run-screen" onClick={screening.run} disabled={!canEdit || !r.applicants.length}>{r.run ? "Screen again" : "Run the screen"}</Button>}
             {p && <><span role="status" className="text-sm">Asking the model: candidate {p.done + 1} of {p.total}</span><Button variant="outline" onClick={screening.cancel}>Cancel</Button></>}
             {canEdit && <Button variant="outline" disabled={!!p} onClick={() => { setPicked([]); setAdding(true); }}>Add candidates</Button>}
           </div>
-          {screening.live && r.applicants.length > 0 && <div className="mt-2">{list.map((c) => <Outgoing key={c} title={`Exact text sent to your model for ${nameOf(s.people[c], r.blind)}`} build={() => buildMessages(r.jobText, rowReqs(r), s.people[c])} />)}</div>}
+          {!p && screening.reviewing && r.applicants.length > 0 && <SendReview r={r} cids={list} kind="screen" config={screening.reviewing} onSend={screening.send} onCancel={() => { screening.closeReview(); document.getElementById("run-screen")?.focus(); }} />}
           {p && screening.stream && <LiveText label={`Reply arriving for candidate ${p.done + 1}`} text={screening.stream} />}
           {screening.error && <div role="alert" className="mt-2 text-sm text-amber"><p className="break-words">{screening.error}</p><Button variant="outline" className="mt-1" onClick={screening.rules}>Use the keyword matcher instead</Button></div>}
         </Card>
@@ -56,7 +54,7 @@ export function Candidates({ r, screening }: { r: Role; screening: Screening }) 
           <p className="text-xs text-muted-foreground">{r.blind ? "Names and identity details are hidden here and in exports. Screening always reads the redacted text, in either setting." : "Names are showing. Screening still reads the redacted text."}</p>
           <p className="mt-1 text-xs text-muted-foreground">{REDACTION_NOTE}</p>
         </Card>
-        <AIModePanel demoText="Demo mode uses a keyword matcher that looks for your requirement words. It is not an AI model. No key, no cost." liveText="The job ad, requirements and redacted resumes are sent to the provider you pick. A quote that is not in the redacted resume is ignored." />
+        <AIModePanel demoText="Demo mode uses a keyword matcher that looks for your requirement words. It is not an AI model. No key, no cost." liveText="Before anything is sent you see the exact text for the provider you pick, can edit it, and confirm. It starts as the job ad, requirements and redacted resumes. A quote that does not come from the redacted resume is ignored." />
         <Note>A fit score says how much of your list is evidenced in the text. It is not a measure of a person.</Note>
         {r.isSample && <p><SampleChip /></p>}
       </div>

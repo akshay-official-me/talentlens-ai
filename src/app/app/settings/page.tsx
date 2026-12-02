@@ -34,7 +34,7 @@ export default function SettingsPage() {
           <p className="mt-1 text-xs text-muted-foreground" role="status">{name.trim() ? (unsaved ? "Not saved in this browser." : "Saved as you type.") : `A name is needed; “${saved}” is kept until you type one.`}</p>
         </Card>
         <div className="space-y-4">
-          <AIModePanel liveText="The job ad, requirements and redacted resumes are sent to the provider you pick." />
+          <AIModePanel liveText="Before anything is sent you see the exact text for the provider you pick, can edit it, and confirm. It starts as the job ad, requirements and redacted resumes." />
           <Card><h2 className="text-xl">Appearance</h2><div className="mt-2 flex items-center gap-3"><ThemeToggle /><span className="text-sm text-muted-foreground">Switch between light and dark</span></div></Card>
           <Card><h2 className="text-xl">Your data</h2><p className="mt-1 text-sm text-muted-foreground">Everything stays in this browser. The backup holds candidate names, full resumes and notes, signed off or not.</p>
             <div className="mt-2 flex flex-wrap gap-2"><Button variant="outline" onClick={() => download("talentlens-backup.json", JSON.stringify(s, null, 2), "application/json")}>Download backup</Button><Button variant="danger" disabled={!admin} onClick={() => setResetting(true)}>Reset demo data</Button></div></Card>

@@ -8,7 +8,7 @@ export type Candidate = { id: string; name: string; text: string; age?: number; 
 /** For a model it is the model's own claim; for the keyword matcher, how much matched. Neither is a measured accuracy. */
 export type Confidence = "high" | "medium" | "low";
 export const asConfidence = (v: unknown): Confidence | undefined => (v === "high" || v === "medium" || v === "low" ? v : undefined);
-export type ReqResult = { reqId: string; verdict: Verdict; quote: string; why: string; by: "heuristic" | "llm"; confidence?: Confidence };
+export type ReqResult = { reqId: string; verdict: Verdict; quote: string; why: string; by: "heuristic" | "llm"; confidence?: Confidence; /** The reviewer changed the message before it was sent. */ edited?: true };
 export function confidenceLabel(it: ReqResult): string {
   if (it.by === "llm") return it.confidence ? `Model’s own confidence: ${it.confidence} (not a measured accuracy)` : "Model gave no confidence";
   return it.confidence ? `Match strength: ${{ high: "strong", medium: "moderate", low: "weak" }[it.confidence]} (keyword count, not accuracy)` : "";

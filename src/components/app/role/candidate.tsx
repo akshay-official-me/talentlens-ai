@@ -13,8 +13,11 @@ import { overrideApplies, overrideOf, scoreOf, screened, staleReason, verdictOf 
 import { safeText } from "@/lib/exporter";
 import { interviewGuide } from "@/lib/guide";
 import { readChat } from "@/lib/llm";
-import { guideMessages } from "@/lib/live";
-import { Outgoing, REDACTION_NOTE } from "@/components/app/outgoing";
+import { confirmedOf, messagesOf, plan } from "@/lib/outgoing";
+import { REDACTION_NOTE, SendReview } from "@/components/app/send-review";
+import { latest } from "@/lib/use-db";
+import type { LLMConfig } from "@/lib/llm";
+import { useToast } from "@/components/kit/toast";
 import { redact, redactNames } from "@/lib/redact";
 import { confidenceLabel, type Role, type Verdict } from "@/lib/types";
 
@@ -49,6 +52,7 @@ export function CandidateCard({ r, cid, rank, startOpen }: { r: Role; cid: strin
             {done ? (
               <>
                 {stale && <Note tone="amber">{stale} What you see below is from the last screen; run it again to change the review.</Note>}
+                {items.some((i) => i.edited) && <Note tone="amber">The text sent to the model for this candidate was edited before sending. These findings answer the edited text, so check quotes against the resume.</Note>}
                 <ul className="space-y-3">{items.map((it) => {
                   const q = r.run!.reqs.find((x) => x.id === it.reqId)!;
                   const label = safeText(s, r, q.label);
@@ -119,15 +123,25 @@ function Interview({ r, cid, name, canEdit }: { r: Role; cid: string; name: stri
   const [stream, setStream] = useState("");
   const ctrl = useRef<AbortController | null>(null);
   useEffect(() => () => ctrl.current?.abort(), [config]);
+  const toast = useToast();
+  // The review belongs to one provider, key and model: changing any of them closes it.
+  const [review, setReview] = useState<LLMConfig | null>(null);
+  const reviewing = review && review === config ? config : null;
+  const askId = `ask-${cid}`;
   const who = s.people[cid];
   const items = r.run!.items[cid].map((i) => ({ ...i, verdict: verdictOf(s, r, cid, i) }));
   const guide = interviewGuide(r.run!.reqs, items, (i) => i.verdict);
   const notes = r.notes[cid] ?? "";
-  const ask = async () => {
+  const send = async (confirmed: string) => {
+    const now = latest(), role = now.roles[r.id];
+    if (!reviewing || !role?.applicants.includes(cid)) return;
+    const p = plan(now, role, cid, "ask");
+    if (confirmedOf([p]) !== confirmed || p.problem) return toast("The text changed. Nothing was sent; check it again.", { bad: true });
+    setReview(null);
     const c = new AbortController();
     ctrl.current = c; setBusy(true); setError(""); setStream("");
     try {
-      const reply = await readChat(config!, guideMessages(r.run!.reqs, items, who), (t) => setStream(redactNames(t, [who])), c.signal);
+      const reply = await readChat(reviewing, messagesOf(p), (t) => setStream(redactNames(t, [who])), c.signal);
       if (!c.signal.aborted) act((x) => appendNotes(x, r.id, cid, `AI-suggested questions (check before use):\n${redact(reply.trim(), who.name)}`), "Added to your notes", true);
     } catch (e) {
       if (!c.signal.aborted) setError(`No questions added. ${e instanceof Error ? e.message : ""}`.slice(0, 300));
@@ -141,9 +155,9 @@ function Interview({ r, cid, name, canEdit }: { r: Role; cid: string; name: stri
       )}
       {canEdit && <div className="no-print mt-2 flex flex-wrap gap-2">
         {guide.length > 0 && <Button variant="outline" onClick={() => act((x) => appendNotes(x, r.id, cid, safeText(s, r, guide.map((q, i) => `${i + 1}. ${q.q}`).join("\n"))), "Questions added to notes", true)}>Copy questions into notes</Button>}
-        {config && <Button variant="outline" disabled={busy} onClick={ask}>{busy ? "Asking…" : "Suggest questions with my AI key"}</Button>}
+        {config && <Button id={askId} variant="outline" disabled={busy} aria-expanded={!!reviewing} onClick={() => { setError(""); setReview(config); }}>{busy ? "Asking…" : "Suggest questions with my AI key"}</Button>}
       </div>}
-      {config && canEdit && <Outgoing title="Exact text sent when you ask for questions" build={() => guideMessages(r.run!.reqs, items, who)} />}
+      {reviewing && canEdit && !busy && <SendReview r={r} cids={[cid]} kind="ask" config={reviewing} onSend={send} onCancel={() => { setReview(null); document.getElementById(askId)?.focus(); }} />}
       {busy && stream && <LiveText label="Questions arriving from your model" text={stream} />}
       {error && <p role="alert" className="mt-2 text-sm text-amber">{error}</p>}
       <div className="mt-2">

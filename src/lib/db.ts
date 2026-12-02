@@ -1,4 +1,4 @@
-import { flatQuote, redact, redactQuote, redactSaved } from "./redact";
+import { cutFrom, flatQuote, redact, redactQuote, redactSaved } from "./redact";
 import { asConfidence } from "./types";
 import { KEYWORDS, validateReqs } from "./score";
 import type { Candidate, Decision, Gender, Override, Req, ReqResult, ReqRow, Role, Run, Signoff, Status, Verdict, WordRule } from "./types";
@@ -15,10 +15,13 @@ export type Onboarding = { dismissed: boolean; steps: Record<string, boolean> };
 export type Draft = { title: string; company: string; agency: string; location: string; jobText: string; reqs: ReqRow[] };
 export type CandDraft = { name: string; text: string };
 export type Integration = { on: boolean; rev?: number };
+export type Edit = { on: string; text: string };
 export type State = {
   v: 2; seeded: boolean; me: string | null;
   roles: Record<string, Role>; order: string[]; people: Record<string, Candidate>; peopleOrder: string[]; rules: WordRule[];
   draft: Draft; candDraft: CandDraft; audit: AuditEntry[]; notices: Notice[]; members: Member[]; apiKeys: ApiKey[];
+  /** Messages a reviewer has edited before sending to their model, keyed "role|candidate|kind". */
+  outbox: Record<string, Edit>;
   integrations: Record<string, Integration>; settings: Settings; onboarding: Onboarding; nextId: number; nextCand: number;
 };
 
@@ -26,7 +29,7 @@ export const KEY = "talentlens:v2";
 export const MAX = {
   roles: 40, people: 150, applicants: 40, reqs: 12, rules: 40, audit: 600, notices: 40,
   title: 120, company: 100, location: 80, job: 12000, resume: 20000, label: 100, kw: 400, years: 2, reason: 600, note: 600, notes: 4000,
-  name: 80, email: 120, workspace: 80, keyName: 60, phrase: 60, category: 40, prose: 300, fix: 120, quote: 2000, why: 400,
+  name: 80, email: 120, workspace: 80, keyName: 60, phrase: 60, category: 40, prose: 300, fix: 120, quote: 2000, why: 400, outgoing: 80000,
 };
 export const FALLBACK_TIME = "2026-12-02T09:00:00.000Z";
 export const DAMAGED = "The saved evidence for this requirement was damaged, so it is not counted. Run the screen again.";
@@ -37,7 +40,7 @@ export const emptyCandDraft = (): CandDraft => ({ name: "", text: "" });
 export const DEFAULT_SETTINGS: Settings = { workspace: "Harbourline Talent · demo desk" };
 export const emptyState = (): State => ({
   v: 2, seeded: false, me: null, roles: {}, order: [], people: {}, peopleOrder: [], rules: [], draft: emptyDraft(), candDraft: emptyCandDraft(),
-  audit: [], notices: [], members: [], apiKeys: [], integrations: {}, settings: { ...DEFAULT_SETTINGS }, onboarding: { dismissed: false, steps: {} }, nextId: 1, nextCand: 1,
+  audit: [], notices: [], members: [], apiKeys: [], outbox: {}, integrations: {}, settings: { ...DEFAULT_SETTINGS }, onboarding: { dismissed: false, steps: {} }, nextId: 1, nextCand: 1,
 });
 
 type Obj = Record<string, unknown>;
@@ -93,9 +96,9 @@ function result(raw: unknown, req: Req, who: Candidate, current: boolean): ReqRe
   const quote = typeof r.quote === "string" && r.quote.length <= MAX.quote ? redactQuote(r.quote, who.text, who.name) : null;
   const flat = (s: string) => flatQuote(s).toLowerCase();
   const ok = r.reqId === req.id && isVerdict(r.verdict) && quote !== null && typeof r.why === "string"
-    && (r.verdict === "none" || (quote.trim() !== "" && (!current || flat(redact(who.text, who.name)).includes(flat(quote)))));
+    && (r.verdict === "none" || (quote.trim() !== "" && (!current || flat(redact(who.text, who.name)).includes(flat(quote)) || (r.edited === true && cutFrom(quote, redact(who.text, who.name))))));
   if (!ok) return { reqId: req.id, verdict: "none", quote: "", why: DAMAGED, by };
-  return { reqId: req.id, verdict: r.verdict as Verdict, quote: r.verdict === "none" ? "" : quote, why: redactSaved((r.why as string).slice(0, MAX.why), who.name), by, ...(r.verdict !== "none" && asConfidence(r.confidence) ? { confidence: asConfidence(r.confidence) } : {}) };
+  return { reqId: req.id, verdict: r.verdict as Verdict, quote: r.verdict === "none" ? "" : quote, why: redactSaved((r.why as string).slice(0, MAX.why), who.name), by, ...(r.verdict !== "none" && asConfidence(r.confidence) ? { confidence: asConfidence(r.confidence) } : {}), ...(r.edited === true && by === "llm" ? { edited: true as const } : {}) };
 }
 function run(raw: unknown, people: Record<string, Candidate>): Run | undefined {
   if (!isObj(raw) || typeof raw.jobText !== "string" || !optTime(raw.at)) return undefined;
@@ -190,6 +193,11 @@ export function parseState(raw: string | null): State {
       draft: { title: str(d.title, MAX.title), company: str(d.company, MAX.company), agency: str(d.agency, MAX.company), location: str(d.location, MAX.location), jobText: str(d.jobText, MAX.job), reqs: draftReqs.length ? draftReqs : emptyDraft().reqs },
       candDraft: { name: str(cd.name, MAX.name), text: str(cd.text, MAX.resume) },
       audit, notices, members, apiKeys,
+      outbox: Object.fromEntries(Object.entries(obj(j.outbox)).flatMap(([k, v]): [string, Edit][] => {
+        const [rid, cid, kind] = k.split("|");
+        const known = Object.hasOwn(roles, rid) && roles[rid].applicants.includes(cid) && (kind === "screen" || kind === "ask");
+        return known && isObj(v) && typeof v.on === "string" && typeof v.text === "string" && v.text.length <= MAX.outgoing ? [[k, { on: v.on.slice(0, 60), text: v.text }]] : [];
+      })),
       integrations: Object.fromEntries(Object.entries(obj(j.integrations)).filter(([k, v]) => safeName(k) && isObj(v)).map(([k, v]) => [k, { on: (v as Obj).on === true, ...rev("rev", (v as Obj).rev) }])),
       settings: { workspace: str(s.workspace, MAX.workspace, base.settings.workspace), ...rev("rev", s.rev) },
       onboarding: { dismissed: o.dismissed === true, steps: Object.fromEntries(Object.entries(obj(o.steps)).filter(([, v]) => v === true)) as Record<string, boolean> },
