@@ -443,7 +443,7 @@ export const readNotices = (s: State): Result => ok({ ...s, notices: s.notices.m
 const keyed = (v: unknown): v is { id: unknown }[] => Array.isArray(v) && v.length > 0 && v.every((x) => isObj(x) && "id" in x) && !v.some((x) => "kw" in (x as object));
 /** Fields that only make sense together, each with the stamp of its last change. */
 function unitsOf(v: Record<string, unknown>): string[][] {
-  if ("applicants" in v) return [["title", "company", "agency", "location", "detailsRev"], ["jobText", "jobRev"], ["reqs", "reqsRev"], ["blind", "blindRev"], ["archived", "archivedRev"], ["starred", "starredRev"], ["applicants"], ["run"]];
+  if ("applicants" in v) return [["title", "company", "agency", "location", "detailsRev"], ["jobText", "jobRev"], ["reqs", "reqsRev"], ["blind", "blindRev"], ["archived", "archivedRev"], ["starred", "starredRev"]];
   if ("status" in v && "reason" in v) return [["status", "rev", "on"], ["reason", "reasonRev"]];
   if ("note" in v && "on" in v) return [["v", "rev", "on"], ["note", "noteRev"]];
   if ("isSample" in v && "text" in v) return [["name", "text", "rev"]];
@@ -452,6 +452,22 @@ function unitsOf(v: Record<string, unknown>): string[][] {
   if ("workspace" in v) return [["workspace", "rev"]];
   if (typeof v.on === "boolean") return [["on", "rev"]];
   return [];
+}
+/** Candidates come and go one by one: undo puts back those the change removed and takes out those it added. */
+function revertList(before: string[], after: string[], current: string[], skipped: { n: number }): string[] {
+  const out = current.filter((c) => before.includes(c) || !after.includes(c));
+  for (const c of before.filter((c) => !after.includes(c) && !out.includes(c))) {
+    if (out.length >= MAX.applicants) skipped.n++;
+    else out.splice(Math.min(before.indexOf(c), out.length), 0, c);
+  }
+  return out;
+}
+/** A screen is restored whole, or candidate by candidate while it is still the same screen. */
+function revertRun(before: Run | undefined, after: Run | undefined, current: Run | undefined, skipped: { n: number }): Run | undefined {
+  if (same(before ?? null, after ?? null)) return current;
+  if (same(current ?? null, after ?? null)) return before;
+  if (!before || !after || !current || current.at !== after.at) { skipped.n++; return current; }
+  return { ...current, items: revert(before.items, after.items, current.items, skipped) as Run["items"], prints: revert(before.prints, after.prints, current.prints, skipped) as Run["prints"] };
 }
 /** Reverts only what one change altered, and only where nothing newer has altered it since. */
 function revert(before: unknown, after: unknown, current: unknown, skipped: { n: number }): unknown {
@@ -472,6 +488,13 @@ function revert(before: unknown, after: unknown, current: unknown, skipped: { n:
       if (!same(pick(before), pick(after))) { if (same(pick(current), pick(after))) from = before; else skipped.n++; }
       for (const k of unit) { grouped.add(k); if (from[k] !== undefined) out[k] = from[k]; }
     }
+    if ("applicants" in current) {
+      const [b, a, c] = [before, after, current] as unknown as Role[];
+      grouped.add("applicants").add("run");
+      out.applicants = revertList(b.applicants, a.applicants, c.applicants, skipped);
+      const run = revertRun(b.run, a.run, c.run, skipped);
+      if (run) out.run = run;
+    }
     for (const k of new Set([...Object.keys(before), ...Object.keys(after), ...Object.keys(current)])) {
       if (grouped.has(k)) continue;
       const v = revert(before[k], after[k], current[k], skipped);
@@ -482,9 +505,30 @@ function revert(before: unknown, after: unknown, current: unknown, skipped: { n:
   skipped.n++;
   return current;
 }
-export function undoChange(current: State, before: State, after: State): Result & { skipped: number } {
-  if (!current.me || current.me !== after.me || !allowed(current, "edit")) return { s: current, error: "Sign in as the same person to undo this.", skipped: 0 };
-  const strip = (s: State) => ({ roles: s.roles, people: s.people, rules: s.rules, members: s.members, apiKeys: s.apiKeys, integrations: s.integrations, settings: s.settings });
+/** Everything a person typed that an undo might have to hand back, keyed by where it lives. */
+function typed(s: State): Map<string, string> {
+  const out = new Map<string, string>();
+  const add = (where: string, text: string | undefined) => { if (text?.trim()) out.set(where, text); };
+  for (const [id, r] of Object.entries(s.roles)) {
+    const at = (what: string, cid: string) => `${what} for candidate ${cid}, role “${r.title}” (${id})`;
+    for (const [c, d] of Object.entries(r.decisions)) add(at("Decision reason", c), d.reason);
+    for (const [c, n] of Object.entries(r.notes)) add(at("Interview notes", c), n);
+    for (const [c, m] of Object.entries(r.overrides)) for (const [q, o] of Object.entries(m)) add(at(`Reviewer note on ${q}`, c), o.note);
+  }
+  add("New role draft: title", s.draft.title);
+  add("New role draft: job ad", s.draft.jobText);
+  add("New candidate draft: name", s.candDraft.name);
+  add("New candidate draft: resume", s.candDraft.text);
+  return out;
+}
+/** Text the change removed that is still missing after the undo. */
+function missing(before: State, after: State, result: State): string {
+  const gone = typed(after), back = typed(result);
+  return [...typed(before)].filter(([k, v]) => gone.get(k) !== v && back.get(k) !== v).map(([k, v]) => `${k}\n${v}`).join("\n\n");
+}
+export function undoChange(current: State, before: State, after: State): Result & { skipped: number; lost: string } {
+  if (!current.me || current.me !== after.me || !allowed(current, "edit")) return { s: current, error: "Sign in as the same person to undo this.", skipped: 0, lost: "" };
+  const strip = (s: State) => ({ roles: s.roles, people: s.people, rules: s.rules, members: s.members, apiKeys: s.apiKeys, integrations: s.integrations, settings: s.settings, draft: s.draft, candDraft: s.candDraft });
   const skipped = { n: 0 };
   const r = revert(strip(before), strip(after), strip(current), skipped) as ReturnType<typeof strip>;
   const roles = Object.fromEntries(Object.entries(r.roles).map(([id, x]) => {
@@ -500,5 +544,6 @@ export function undoChange(current: State, before: State, after: State): Result 
     return out;
   };
   const out: State = { ...current, ...r, roles, order: reorder(current.order, before.order, roles), peopleOrder: reorder(current.peopleOrder, before.peopleOrder, r.people) };
-  return { s: voidStale(addAudit(out, "", "undo", "Last change undone")), skipped: skipped.n };
+  const done = voidStale(addAudit(out, "", "undo", "Last change undone"));
+  return { s: done, skipped: skipped.n, lost: missing(before, after, done) };
 }

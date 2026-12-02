@@ -1,5 +1,6 @@
 "use client";
 import { createContext, useCallback, useContext } from "react";
+import { download } from "@/lib/download";
 import { undoChange, voidStale, type Result } from "@/lib/actions";
 import type { State } from "@/lib/db";
 import { useToast } from "@/components/kit/toast";
@@ -21,9 +22,10 @@ export function useAct() {
     update((x) => { const r = fn(x); error = r.error; before = x; after = voidStale(r.s); return after; });
     if (error) { toast(error, { bad: true }); return false; }
     const undo = () => {
-      let failed: string | undefined, skipped = 0;
-      update((x) => { const u = undoChange(x, before!, after!); failed = u.error; skipped = u.skipped; return u.s; });
-      toast(failed ?? (skipped ? "Undone. Newer changes to the same thing were kept." : "Undone"), { bad: !!failed });
+      let failed: string | undefined, skipped = 0, lost = "";
+      update((x) => { const u = undoChange(x, before!, after!); failed = u.error; skipped = u.skipped; lost = u.lost; return u.s; });
+      if (lost) download("talentlens-recovered-text.txt", lost, "text/plain");
+      toast(failed ?? (lost ? "Not everything could be put back. Your text was downloaded as talentlens-recovered-text.txt." : skipped ? "Undone. Newer changes to the same thing were kept." : "Undone"), { bad: !!failed || !!lost });
     };
     if (ok) toast(ok, undoable ? { undo } : undefined);
     return true;
