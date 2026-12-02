@@ -3,8 +3,10 @@ import type { Candidate } from "./types";
 const EDU = /(university|college|bsc|msc|\bb\.?sc|\bm\.?sc|\bb\.a\.|\bm\.a\.|\bb\.?eng|degree|graduat|class of|school|diploma|\bmba\b|bachelor|\bmasters\b|\bmaster(?:['’]s)? (?:of|in|degree))/i;
 const SPECIAL: Record<string, string> = { ł: "l", ø: "o", đ: "d", ħ: "h", ß: "s", æ: "a", œ: "o", ı: "i", þ: "t", ð: "d" };
 
+const ASCII = /^[\x00-\x7f]*$/;
 /** Lower-cased, accent-free copy of a string, with the original position of every character. */
 function fold(s: string) {
+  if (ASCII.test(s)) return { out: s.toLowerCase(), at: null };
   let out = "";
   const at: number[] = [];
   let i = 0;
@@ -21,7 +23,7 @@ function fold(s: string) {
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** One spelling for matching: compatibility forms folded, every kind of space and dash made plain, invisible characters gone. */
-const plain = (s: string) => s.normalize("NFKC").replace(/\p{Zs}/gu, " ").replace(/\p{Pd}|\u2212/gu, "-").replace(/[\u00ad\u200b-\u200f\u2060\ufeff]/g, "");
+const plain = (s: string) => (ASCII.test(s) ? s : s.normalize("NFKC").replace(/\p{Zs}/gu, " ").replace(/\p{Pd}|\u2212/gu, "-").replace(/[\u00ad\u200b-\u200f\u2060\ufeff]/g, ""));
 const TITLE = /^(curriculum vitae|resume|résumé|cv)\s*:?$/i;
 const NAMEISH = /^\p{Lu}[\p{L}\p{M}'’.-]*(\s+\p{L}[\p{L}\p{M}'’.-]*){1,4}$/u;
 const topLines = (text: string) => plain(text).split("\n").map((l) => l.trim()).filter((l) => l && !TITLE.test(l));
@@ -46,8 +48,19 @@ function otherNames(text: string, parts: Set<string>): string[] {
   return out;
 }
 
+const tokens = new Map<string, { words: string[]; joined: string[] }>();
+/** The name tokens are asked for again on every pass over a resume, so they are remembered. */
+function tokensFor(input: string, name: string) {
+  const key = `${name.length}:${name}${input}`;
+  let v = tokens.get(key);
+  if (!v) {
+    if (tokens.size >= 2000) tokens.delete(tokens.keys().next().value!);
+    tokens.set(key, (v = findTokens(input, name)));
+  }
+  return v;
+}
 /** Every part of the person's name (and of a name heading the resume that shares a part with it). */
-function tokensFor(input: string, rawName: string) {
+function findTokens(input: string, rawName: string) {
   const text = plain(input), name = plain(rawName);
   const headers = topLines(text).slice(0, 5).filter((l) => isName(l) && sharesName(l, name));
   const labelled = [...text.matchAll(/^\s*(?:full |preferred |first |last )?name\s*:\s*(.+)$/gim)].map((m) => m[1]);
@@ -73,7 +86,7 @@ function replaceFolded(text: string, re: RegExp, mark: string): string {
   const f = fold(text);
   let out = "", last = 0;
   for (const m of f.out.matchAll(re)) {
-    const start = f.at[m.index], end = f.at[m.index + m[0].length];
+    const start = f.at ? f.at[m.index] : m.index, end = f.at ? f.at[m.index + m[0].length] : m.index + m[0].length;
     if (start < last) continue;
     out += text.slice(last, start) + mark;
     last = end;
@@ -88,12 +101,12 @@ const outside = (text: string, f: (s: string) => string) => text.split(HIDDEN).m
 /** Bare domains that are products or libraries, not somebody's site. */
 const TECH = new Set(["socket.io", "asp.net", "ado.net", "vb.net", "ml.net", "draw.io", "fly.io", "quay.io", "redis.io", "crates.io", "readme.io", "character.ai", "otter.ai", "jasper.ai"]);
 const TLD = "com|net|org|io|me|co|uk|de|se|ca|au|eu|dev|tech";
-const SPACED_EMAIL = new RegExp(String.raw`[^\s<>()[\]{},;:"|]+ *@ *[\p{L}\p{N}-]+(?: *\. *[\p{L}\p{N}-]+)*?(?: +\. *| *\. +)(?:${TLD})\b(?: *\. *[a-z]{2}\b)?`, "giu");
-const WORD_EMAIL = new RegExp(String.raw`[\p{L}\p{N}._%+-]+ +\(?at\)? +(?!(?:the|a|an|our|this)\b)[\p{L}\p{N}-]+(?: +\(?dot\)? +[\p{L}\p{N}-]+)*? +\(?dot\)? +(?:${TLD})\b(?: +\(?dot\)? +[a-z]{2}\b)?`, "giu");
-const PROVIDER_EMAIL = /[\p{L}\p{N}._%+-]+ +at +(?:gmail|googlemail|yahoo|outlook|hotmail|icloud|protonmail|proton|aol|gmx) *(?:\.| dot ) *[a-z]{2,3}\b/giu;
+const SPACED_EMAIL = new RegExp(String.raw`(?<![^\s<>()[\]{},;:"|])[^\s<>()[\]{},;:"|]+ *@ *[\p{L}\p{N}-]+(?: *\. *[\p{L}\p{N}-]+)*?(?: +\. *| *\. +)(?:${TLD})\b(?: *\. *[a-z]{2}\b)?`, "giu");
+const WORD_EMAIL = new RegExp(String.raw`(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+ +\(?at\)? +(?!(?:the|a|an|our|this)\b)[\p{L}\p{N}-]+(?: +\(?dot\)? +[\p{L}\p{N}-]+)*? +\(?dot\)? +(?:${TLD})\b(?: +\(?dot\)? +[a-z]{2}\b)?`, "giu");
+const PROVIDER_EMAIL = /(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+ +at +(?:gmail|googlemail|yahoo|outlook|hotmail|icloud|protonmail|proton|aol|gmx) *(?:\.| dot ) *[a-z]{2,3}\b/giu;
 const DAY = String.raw`(?:\d{1,2}[/.]){0,2}(?:19|20)\d{2}`;
 /** Dates and year ranges, which look like phone numbers to the rule below. */
-const DATES = new RegExp(String.raw`(?<![\d+][ ./()-]{0,2}|\d)(?:${DAY} *(?:-|to) *(?:${DAY}|\d{2}(?!\d))|(?:\d{1,2}[/.]){1,2}(?:19|20)\d{2})(?![./-]?\d)`, "g");
+const DATES = new RegExp(String.raw`(?=\d)(?<![\d+][ ./()-]{0,2}|\d)(?:${DAY} *(?:-|to) *(?:${DAY}|\d{2}(?!\d))|(?:\d{1,2}[/.]){1,2}(?:19|20)\d{2})(?![./-]?\d)`, "g");
 const digits = (s: string) => s.replace(/\D/g, "").length;
 function phones(text: string): string {
   const held: string[] = [];
@@ -101,7 +114,7 @@ function phones(text: string): string {
   return safe
     .replace(/\b((?:phone|tel|telephone|mobile|mob|cell|whatsapp|ph)\b\.? *(?:no\.?|number)? *[:|-]? *)(\+?\(?\d[\d ()./-]{5,}\d)/gi, (m, label, num) => (digits(num) >= 7 ? `${label}[contact]` : m))
     .replace(/\+?\(?\d[\d \t()./-]{7,}\d/g, (m) => (digits(m) >= 9 ? "[contact]" : m))
-    .replace(/(?<=(?:^|[|;,•·:])[ \t]*)\d{3}-\d{4}(?=[ \t]*(?:$|[|;,•·]))/gm, "[contact]")
+    .replace(/\d{3}-\d{4}(?<=(?:^|[|;,•·:])[ \t]*\d{3}-\d{4})(?=[ \t]*(?:$|[|;,•·]))/gm, "[contact]")
     .replace(/[\ue000-\uf8ff]/g, (c) => held[c.charCodeAt(0) - 0xe000] ?? c);
 }
 /** Contact details first, so an address such as m.okafor@x goes whole before name parts are replaced; then every part of the name. */
@@ -110,33 +123,32 @@ function identity(input: string, source: string, name: string): string {
     .replace(SPACED_EMAIL, "[contact]")
     .replace(WORD_EMAIL, "[contact]")
     .replace(PROVIDER_EMAIL, "[contact]")
-    .replace(/[^\s<>()[\]{},;:"|]+\s*[([{]\s*at\s*[)\]}]\s*[^\s,;|]+(\s*[([{]\s*dot\s*[)\]}]\s*[^\s,;|]+)*/gi, "[contact]")
-    .replace(/[^\s<>()[\]{},;:"|]*\s?@\s?[^\s<>()[\]{},;:"|]+\.\p{L}{2,}[^\s<>()[\]{},;"|]*/gu, "[contact]")
+    .replace(/(?<![^\s<>()[\]{},;:"|])[^\s<>()[\]{},;:"|]+\s*[([{]\s*at\s*[)\]}]\s*[^\s,;|]+(\s*[([{]\s*dot\s*[)\]}]\s*[^\s,;|]+)*/gi, "[contact]")
+    .replace(/(?<![^\s<>()[\]{},;:"|])[^\s<>()[\]{},;:"|]*\s?@\s?[^\s<>()[\]{},;:"|]+\.\p{L}{2,}[^\s<>()[\]{},;"|]*/gu, "[contact]")
     .replace(/\b(?:https?:\/\/|www\.)[^\s<>"|]+/gi, "[contact]")
-    .replace(/(?<![\p{L}\p{N}])[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.(?:com|io|me|dev|net|org|uk|ca|au|eu|co|tech|ai|design|studio|blog|online|info|xyz|app|site|page)\b(?:\/[^\s<>"|,;]*)?/gu, (m) => (TECH.has(m.toLowerCase().replace(/\.$/, "")) ? m : "[contact]"))
+    .replace(/(?<![\p{L}\p{N}-]|[\p{L}\p{N}-]\.)[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.(?:com|io|me|dev|net|org|uk|ca|au|eu|co|tech|ai|design|studio|blog|online|info|xyz|app|site|page)\b(?:\/[^\s<>"|,;]*)?/gu, (m) => (TECH.has(m.toLowerCase().replace(/\.$/, "")) ? m : "[contact]"))
     .replace(/\b(linkedin|github|gitlab|twitter|instagram|skype|telegram|portfolio|behance)\b\s*(?:[:-]\s*|\/)(?!\[)[^\s,;|]+/gi, "$1: [contact]")
-    .replace(/[^\s,;|()]*@[^\s,;|()]*/g, "[contact]"));
+    .replace(/(?<![^\s,;|()])[^\s,;|()]*@[^\s,;|()]*/g, "[contact]"));
   const t = tokensFor(source, name);
-  const swap = (re: string) => { out = outside(out, (s) => replaceFolded(s, new RegExp(re, "gu"), "[name]")); };
-  if (t.joined.length) swap(t.joined.map(esc).join("|"));
   const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u1100-\u11ff]/u;
-  const spaced = t.words.filter((w) => w.length >= 3 && !cjk.test(w)).map((w) => [...w].map(esc).join("[ .]+"));
-  if (spaced.length) swap(`(?<!\\p{L})(?:${spaced.join("|")})(?!\\p{L})`);
-  const plainWords = t.words.filter((w) => !cjk.test(w)), unspaced = t.words.filter((w) => cjk.test(w));
-  if (plainWords.length) swap(`(?<!\\p{L})(?:${plainWords.map(esc).join("|")})(?!\\p{L})`);
-  if (unspaced.length) swap(unspaced.map(esc).join("|"));
+  const bounded = [
+    ...t.words.filter((w) => !cjk.test(w)).map(esc),
+    ...t.words.filter((w) => w.length >= 3 && !cjk.test(w)).map((w) => [...w].map(esc).join("[ .]+")), // J A N E
+  ];
+  const any = [...t.joined.map(esc), ...(bounded.length ? [`(?<!\\p{L})(?:${bounded.join("|")})(?!\\p{L})`] : []), ...t.words.filter((w) => cjk.test(w)).map(esc)];
+  if (any.length) { const re = new RegExp(any.join("|"), "gu"); out = outside(out, (s) => replaceFolded(s, re, "[name]")); }
+  if (/n[ée]e|maiden/i.test(out)) out = out.replace(/(?<! ) *(?:\( *)?(?<!\p{L})(?:n[ée]e|maiden name *:?) *\[name\](?: +\[name\])* *\)?/giu, "");
   return out
-    .replace(/ *\(? *(?<!\p{L})(?:n[ée]e|maiden name *:?) *\[name\](?: +\[name\])* *\)?/giu, "")
     .replace(/(?<!\p{L})\p{Lu}\.\s*(?=\[name\])/gu, "")
     .replace(/(\[name\])(?:\s+\p{Lu}\.(?!\p{L}))+/gu, "$1");
 }
 
 const STREET = "Street|St|Road|Rd|Avenue|Ave|Lane|Drive|Close|Way|Court|Terrace|Place|Crescent|Boulevard|Blvd|Gardens|Square|Row|Walk";
-const STREET_LINE = new RegExp(String.raw`(?<=(?:^|[|;•·:])[ \t]*(?:[-*] *)?)(?:(?:[Ff]lat|[Aa]pt|[Aa]partment|[Uu]nit|[Ss]uite)\.? *\w+, *)?\d{1,5}[a-z]?,? +(?:\p{Lu}[\p{L}'.-]* +){1,3}(?:${STREET})\b\.?(?=[ \t]*(?:$|[,|;•·]))`, "gmu");
+const STREET_LINE = new RegExp(String.raw`(^|[|;•·:])([ \t]*(?:[-*] *)?)(?:(?:[Ff]lat|[Aa]pt|[Aa]partment|[Uu]nit|[Ss]uite)\.? *\w+, *)?\d{1,5}[a-z]?,? +(?:\p{Lu}[\p{L}'.-]* +){1,3}(?:${STREET})\b\.?(?=[ \t]*(?:$|[,|;•·]))`, "gmu");
 function addresses(text: string): string {
   return text
-    .replace(/(?<=(?:^|[|;•·])[ \t]*)(?:(?:home|postal) )?address *[:|-][^\n|;•·]*/gim, "[address removed]")
-    .replace(STREET_LINE, "[address removed]")
+    .replace(/(^|[|;•·])([ \t]*)(?:(?:home|postal) )?address *[:|-][^\n|;•·]*/gim, "$1$2[address removed]")
+    .replace(STREET_LINE, "$1$2[address removed]")
     .replace(/\p{Lu}[\p{L}-]*(?:straße|strasse|str\.|gasse|gatan|vägen) +\d+[a-z]?\b/gu, "[address removed]")
     .replace(/\b(?:[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}|[A-Z]\d[A-Z] ?\d[A-Z]\d)\b/g, "[address removed]")
     .replace(/\b(?:AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC) \d{5}(?:-\d{4})?\b/g, "[address removed]");
@@ -199,7 +211,7 @@ export function redact(input: string, name: string): string {
   const key = `${name.length}:${name}${input}`;
   let v = cache.get(key);
   if (v === undefined) {
-    if (cache.size >= 400) cache.delete(cache.keys().next().value!);
+    if (cache.size >= 2000) cache.delete(cache.keys().next().value!);
     cache.set(key, (v = scrub(input, name)));
   }
   return v;
@@ -207,7 +219,10 @@ export function redact(input: string, name: string): string {
 
 const oneSpace = (s: string) => s.replace(/\s+/g, " ").trim();
 /** A quote copied from the redacted resume stays exactly as it is (redacting a fragment again can read it differently); anything else is redacted. */
-export const redactQuote = (quote: string, resume: string, name: string) => (oneSpace(redact(resume, name)).includes(oneSpace(quote)) ? quote : redact(quote, name));
+export function redactQuote(quote: string, resume: string, name: string): string {
+  const clean = redact(resume, name);
+  return clean.includes(quote) || oneSpace(clean).includes(oneSpace(quote)) ? quote : redact(quote, name);
+}
 
 /** Removes every known person's name and any contact detail from free text such as a reviewer's reason or a job title.
  *  Unlike redact() it leaves ordinary words about photos, dates or education alone. */

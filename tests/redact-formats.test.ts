@@ -72,3 +72,11 @@ describe("QA 2: real evidence is left alone", () => {
     expect(redact(`Summary\n${line}`, "Zed Quill")).toBe(`Summary\n${line.replace(/–/g, "-")}`);
   });
 });
+
+describe("redaction stays quick on awkward input", () => {
+  it("handles resume-sized runs of one thing", () => {
+    const start = performance.now();
+    for (const s of [" ".repeat(20000), "x".repeat(20000), "a.".repeat(10000), "1 ".repeat(10000), "Ab ".repeat(6600), "a at ".repeat(4000), "\n".repeat(20000), "- ".repeat(10000)]) redact(`a${s}b`, "Priya Raghunathan");
+    expect(performance.now() - start).toBeLessThan(3000);
+  });
+});
