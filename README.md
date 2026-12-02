@@ -11,7 +11,7 @@
 - **Blind review (on by default):** removes names, contact details, links, photo and age lines and years on education lines from screens, exports and anything sent to an AI provider.
 - **Job-ad wording check:** 12 built-in rules plus your team's own phrases, with a suggested rewrite you pick.
 - **Fairness panel:** selection rates by group with the four-fifths heuristic on fictional sample labels, and a name-swap check on the keyword matcher.
-- **Human gate:** each decision needs a written reason and is tied to the exact resume, requirements, evidence and score. If any of them changes, the decision and the sign-off are withdrawn.
+- **Human gate:** shortlisted and not-shortlisted decisions need a written reason before sign-off. Each decision is tied to the exact resume, requirements, evidence and score. If any of them changes, the decision and the sign-off are withdrawn.
 - **Signed shortlist:** CSV (formula-injection safe), print or PDF, and a names-off share link.
 - **Workspace pages:** overview, candidate pool, decision queue, analytics, activity, team roles, integrations, billing, settings with JSON backup. Light and dark, keyboard palette.
 
