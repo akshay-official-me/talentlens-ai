@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import { Public_Sans, JetBrains_Mono, Bricolage_Grotesque } from "next/font/google";
+import { Archivo, Chivo_Mono } from "next/font/google";
 import { themeInitScript } from "@/components/kit/theme-toggle";
 import "./globals.css";
 
-const sans = Public_Sans({ variable: "--font-sans-src", subsets: ["latin"] });
-const mono = JetBrains_Mono({ variable: "--font-mono-src", subsets: ["latin"] });
-const display = Bricolage_Grotesque({ variable: "--font-display-src", subsets: ["latin"] });
+const sans = Archivo({ variable: "--font-sans-src", subsets: ["latin"], axes: ["wdth"] });
+const mono = Chivo_Mono({ variable: "--font-mono-src", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "TalentLens AI: explainable, bias-aware resume screening",
@@ -16,7 +15,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable} ${display.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang="en" className={`${sans.variable} ${mono.variable} h-full antialiased`} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: themeInitScript }} /></head>
       <body className="flex min-h-full flex-col">{children}</body>
     </html>

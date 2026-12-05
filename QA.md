@@ -1,3 +1,17 @@
+# QA — talentlens-ai auto-deploy (2026-12-05) — **PASS**
+Reviewer: QA & Security Engineer · commit `5aef125` · live https://talentlens-ai-cy0.pages.dev
+
+| Check | Result |
+|---|---|
+| Action run | [push to main](https://github.com/akshay-official-me/talentlens-ai/actions/runs/47541639051): build + deploy succeeded, first attempt; 314 unit, 64 e2e (4 skipped) |
+| Live | 200; CSP (matches public/_headers), nosniff, X-Frame-Options, Referrer-Policy; home page identical to this run's deployment; all home-page scripts 200 |
+| Live smoke | demo sign-in → dashboard |
+| Security | PR runs get no secrets (deploy gated to push on main); token permission read-only; no secret patterns or .env files in history; npm audit 0 |
+
+Shared workflow findings: /data/portfolio/_qa/autodeploy-QA-2026-12-05.md
+
+---
+
 # QA report: talentlens-ai (last retest)
 
 Reviewed commit **d82a8f5** (code 8bc4c9c), live https://talentlens-ai-cy0.pages.dev, checked 3 Dec 2026 (IST) by QA & Security Engineer. Scope set by ULTRON: the three items below only.

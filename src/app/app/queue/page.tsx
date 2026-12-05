@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { Strip } from "@/components/app/matrix";
 import { nameOf, roleName, RoleNote, Score } from "@/components/app/parts";
 import { useAct, useWorkspace } from "@/components/app/workspace";
 import { Button, Card, Empty, Field, fieldCls, linkCls, Note, PageHeader } from "@/components/kit/ui";
@@ -45,6 +46,7 @@ export default function Queue() {
               <div className="min-w-0 flex-1 basis-40">
                 <Link href={`${roleHref(x.r.id, "candidates")}&c=${x.cid}`} className="flex min-h-11 items-center break-words font-semibold underline-offset-4 hover:underline">{nameOf(s.people[x.cid], x.r.blind)}</Link>
                 <p className="break-words text-xs text-muted-foreground">{roleName(s, x.r)}</p>
+                <p className="my-1"><Strip r={x.r} cid={x.cid} /></p>
                 <p className="break-words text-xs">{gaps.length ? `Must-haves not fully met: ${gaps.join("; ")}` : "All must-haves met on paper"}</p>
               </div>
             </Card></li>

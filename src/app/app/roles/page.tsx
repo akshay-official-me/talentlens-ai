@@ -2,14 +2,15 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { RoleNote, roleName, SampleChip, StatusChip } from "@/components/app/parts";
+import { Strip } from "@/components/app/matrix";
+import { nameOf, RoleNote, roleName, SampleChip, StatusChip } from "@/components/app/parts";
 import { useAct, useWorkspace } from "@/components/app/workspace";
 import { Icon } from "@/components/kit/icons";
 import { Button, Card, Confirm, Empty, Field, fieldCls, linkCls, PageHeader } from "@/components/kit/ui";
 import { archiveRoles, deleteRole, roleHref, starRole } from "@/lib/actions";
 import { formatDate } from "@/lib/dates";
 import { allowed } from "@/lib/db";
-import { statusOf, type RoleStatus } from "@/lib/derive";
+import { ranked, screened, statusOf, type RoleStatus } from "@/lib/derive";
 import { safeText } from "@/lib/exporter";
 import type { Role } from "@/lib/types";
 
@@ -58,6 +59,9 @@ export default function Roles() {
               <p className="break-words text-xs text-muted-foreground">{[r.company, r.location].filter(Boolean).map((x) => safeText(s, r, x)).join(" · ")}</p>
               <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><StatusChip status={statusOf(s, r)} />{r.applicants.length} candidates · {formatDate(r.createdAt.slice(0, 10))}{r.isSample && <SampleChip />}</p>
             </div>
+            {r.applicants.some((c) => screened(r, c)) && (
+              <ul aria-label={`Top candidates for ${name}`} className="w-full space-y-1 sm:w-auto sm:min-w-80">{ranked(s, r).filter((c) => screened(r, c)).slice(0, 3).map((c) => <li key={c} className="flex items-center justify-between gap-3 text-xs"><span className="min-w-0 break-words">{nameOf(s.people[c], r.blind)}</span><Strip r={r} cid={c} /></li>)}</ul>
+            )}
             <div className="flex gap-1">
               <Button variant="ghost" disabled={!allowed(s, "edit")} aria-pressed={r.starred} aria-label={`${r.starred ? "Unstar" : "Star"} ${name}`} onClick={() => act((x) => starRole(x, r.id, !r.starred))}><Icon name="star" filled={r.starred} /></Button>
               {allowed(s, "admin") && <Button variant="ghost" aria-label={`Delete ${name}`} onClick={() => setDeleting(r)}>Delete</Button>}

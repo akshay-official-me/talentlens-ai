@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { SiteShell } from "@/components/kit/site-shell";
 import { IconCheck, IconEyeOff, IconFlag, IconLock, IconScale, IconQuote } from "@/components/kit/icons";
-import { Card, linkCls } from "@/components/kit/ui";
+import { linkCls } from "@/components/kit/ui";
+import { Preview } from "@/components/landing-preview";
 
 const REPO = "https://github.com/akshay-official-me/talentlens-ai";
 const cta = "inline-flex min-h-11 items-center justify-center rounded-lg px-5 text-sm font-semibold";
@@ -19,38 +20,30 @@ const STEPS = [["Write the role", "Job ad plus requirements with the words that 
 export default function Landing() {
   return (
     <SiteShell name="TalentLens AI" tagline="Resume screening that shows its evidence" repo={REPO}>
-      <div className="grid items-center gap-10 lg:grid-cols-[3fr_2fr]">
+      <div className="grid items-end gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <h1 className="text-4xl font-bold leading-[1.05] sm:text-6xl">Every requirement, every candidate, <span className="mk">with the line that proves it</span></h1>
         <div>
-          <p className="eyebrow">Demo project · fictional sample data</p>
-          <h1 className="mt-3 text-4xl font-bold leading-tight sm:text-5xl">See why a candidate scored that way, <span className="mk">before you decide</span></h1>
-          <p className="mt-4 max-w-xl text-lg text-muted-foreground">A screening workspace for small hiring teams: quoted resume evidence for each requirement, blind review, a job-ad wording check and a human sign-off. It does not hire or reject anyone.</p>
-          <div className="mt-6 flex flex-wrap gap-3">
+          <p className="text-muted-foreground">A screening workspace for small hiring teams: quoted resume evidence, blind review, a job-ad wording check and a human sign-off. It does not hire or reject anyone.</p>
+          <div className="mt-4 flex flex-wrap gap-3">
             <Link href="/signin/" className={`${cta} bg-primary text-primary-foreground hover:opacity-85`}>Open the demo</Link>
             <a href="#how" className={`${cta} border border-foreground/30 bg-card hover:bg-muted`}>How it works</a>
           </div>
-          <p className="mt-3 text-sm text-muted-foreground">No sign-up, no card, no key needed. One click opens a sample workspace.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Demo project · fictional sample data · no key needed</p>
         </div>
-        <svg aria-hidden viewBox="0 0 320 190" className="mx-auto w-full max-w-sm">
-          <rect x="8" y="8" width="304" height="174" rx="12" fill="var(--card)" stroke="var(--foreground)" strokeWidth="1.5" />
-          <rect x="24" y="26" width="86" height="12" rx="3" fill="var(--foreground)" /><rect x="118" y="26" width="40" height="12" rx="3" fill="var(--foreground)" />
-          <g stroke="var(--muted-foreground)" strokeWidth="3" strokeLinecap="round"><path d="M24 58h180M24 76h140M24 94h160" /></g>
-          <rect x="24" y="112" width="200" height="22" rx="5" fill="var(--warn-bg)" /><path d="M32 123h170" stroke="var(--warn-fg)" strokeWidth="3" strokeLinecap="round" />
-          <circle cx="238" cy="128" r="30" fill="none" stroke="var(--accent)" strokeWidth="5" /><path d="M260 150l24 24" stroke="var(--accent)" strokeWidth="7" strokeLinecap="round" />
-          <rect x="148" y="22" width="156" height="26" rx="13" fill="var(--ok-bg)" stroke="var(--ok-fg)" strokeWidth="1.5" /><text x="226" y="39" textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--ok-fg)">✓ Evidence found</text>
-        </svg>
       </div>
+      <Preview />
 
-      <section aria-labelledby="what-h" className="mt-16">
+      <section aria-labelledby="what-h" className="mt-16 grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
         <h2 id="what-h" className="text-3xl font-bold">What it does</h2>
-        <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map((f) => <li key={f.title}><Card className="h-full"><f.icon width={24} height={24} className="text-accent" /><h3 className="mt-3 font-display text-lg font-semibold">{f.title}</h3><p className="mt-1 text-sm text-muted-foreground">{f.body}</p></Card></li>)}
-        </ul>
+        <dl className="border-t-2 border-foreground">
+          {FEATURES.map((f) => <div key={f.title} className="grid gap-1 border-b border-border py-4 sm:grid-cols-[16rem_minmax(0,1fr)] sm:gap-6"><dt className="flex items-start gap-2 font-display font-bold"><f.icon width={20} height={20} className="mt-0.5 shrink-0 text-accent" />{f.title}</dt><dd className="text-sm text-muted-foreground">{f.body}</dd></div>)}
+        </dl>
       </section>
 
       <section id="how" aria-labelledby="how-h" className="mt-16 scroll-mt-4">
         <h2 id="how-h" className="text-3xl font-bold">How it works</h2>
-        <ol className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {STEPS.map(([t, b], i) => <li key={t}><Card className="h-full" bar="var(--primary)"><p className="eyebrow">Step {i + 1}</p><h3 className="mt-1 font-display text-lg font-semibold">{t}</h3><p className="mt-1 text-sm text-muted-foreground">{b}</p></Card></li>)}
+        <ol className="sheet mt-5 grid divide-y divide-border sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+          {STEPS.map(([t, b], i) => <li key={t} className="p-4"><p className="font-mono text-3xl font-semibold text-primary" aria-hidden>{i + 1}</p><h3 className="mt-2 font-display text-lg font-bold">{t}</h3><p className="mt-1 text-sm text-muted-foreground">{b}</p></li>)}
         </ol>
       </section>
 

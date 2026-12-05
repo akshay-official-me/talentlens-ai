@@ -4,7 +4,7 @@ export async function signIn(page: Page, who?: string) {
   await page.goto("/signin/");
   if (who) await page.getByRole("button", { name: new RegExp(who) }).click();
   else await page.getByRole("button", { name: "Open the one-click demo account" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: /Hello/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Evidence matrix" })).toBeVisible();
 }
 export const saved = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), KEY);
 export const open = async (page: Page, id: string, tab?: string) => {

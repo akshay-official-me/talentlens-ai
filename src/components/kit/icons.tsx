@@ -48,13 +48,11 @@ export function Icon({ name, size = 20, filled, ...p }: SVGProps<SVGSVGElement> 
 export const IconEyeOff = (p: SVGProps<SVGSVGElement>) => <svg {...base(p)}><path d="M3 3l14 14M8.500 4.600A8 8 0 0110 4.500c4 0 6.800 3.500 7.500 5.500-.3 1-1.1 2.3-2.4 3.400M5.2 6.100C3.700 7.300 2.800 8.900 2.500 10c.7 2 3.500 5.500 7.500 5.500 1.100 0 2.100-.3 3-.7M8.300 8.300a2.4 2.4 0 003.4 3.4" /></svg>;
 export const IconScale = (p: SVGProps<SVGSVGElement>) => <svg {...base(p)}><path d="M10 3.500v13M6 16.500h8M3.500 6h13M5.500 6L3 11.500a2.700 2.700 0 005 0zM14.500 6L12 11.500a2.700 2.700 0 005 0z" /></svg>;
 
-/** Brand mark: a lens over a resume line, with one bar redacted. */
+/** Brand mark: a corner of the evidence matrix, one cell marked. */
 export const Logo = ({ size = 28 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden focusable="false">
-    <rect width="32" height="32" rx="8" fill="var(--primary)" />
-    <path d="M7 11h10M7 16h6M7 21h8" stroke="var(--primary-foreground)" strokeWidth="2" strokeLinecap="round" opacity=".55" />
-    <rect x="7" y="9.2" width="5" height="3.6" rx="1.2" fill="var(--primary-foreground)" />
-    <circle cx="20.5" cy="17.5" r="5.2" fill="none" stroke="var(--accent)" strokeWidth="2.4" />
-    <path d="M24.4 21.4l3 3" stroke="var(--accent)" strokeWidth="2.6" strokeLinecap="round" />
+    <rect width="32" height="32" rx="6" fill="var(--primary)" />
+    <g fill="var(--primary-foreground)"><path d="M6 6h6v6H6zM13 6h6v6h-6zM6 13h6v6H6zM20 13h6v6h-6zM13 20h6v6h-6z" /><path d="M20 6h6v6h-6zM13 13h6v6h-6zM6 20h6v6H6z" opacity=".35" /></g>
+    <path d="M20 20h6v6h-6z" fill="var(--accent)" />
   </svg>
 );

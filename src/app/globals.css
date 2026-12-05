@@ -1,39 +1,39 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Identity: "lens". Cool stone paper, deep pine ink, marigold only for attention. Dark mode is a designed night palette (mint on forest), not an inversion. */
+/* Identity: "evidence sheet". White paper, plum ink, ruled grid; marigold marks quoted evidence. Dark mode is a designed night sheet, not an inversion. */
 :root {
-  --background: #eef2ee;
-  --foreground: #0e1f19;
-  --muted: #e0e8e1;
-  --muted-foreground: #455750;
-  --card: #fafcf9;
-  --border: #c8d4cb;
-  --primary: #12453a;
-  --primary-foreground: #f3f8f4;
-  --accent: #965400;
-  --ring: #965400;
-  --ok-bg: #d3ebdd; --ok-fg: #0f4429;
-  --warn-bg: #f6e3b4; --warn-fg: #5c3f00;
-  --bad-bg: #f4d4d0; --bad-fg: #7d1b12;
+  --background: #f5f3f4;
+  --foreground: #1d1420;
+  --muted: #ebe6ea;
+  --muted-foreground: #574a5a;
+  --card: #ffffff;
+  --border: #d8d0d7;
+  --primary: #5b1e4e;
+  --primary-foreground: #fff7fc;
+  --accent: #8f5200;
+  --ring: #8f5200;
+  --ok-bg: #cfeadc; --ok-fg: #0c4a2e;
+  --warn-bg: #fbe7ad; --warn-fg: #5a3e00;
+  --bad-bg: #f6dad6; --bad-fg: #84190f;
   --marker: var(--accent); --amber: var(--warn-fg); --ok: var(--ok-fg); --signal: var(--bad-fg);
-  --chart-a: #12453a; --chart-b: #c77a12;
+  --chart-a: #5b1e4e; --chart-b: #d08a14;
 }
 .dark {
-  --background: #0a1410;
-  --foreground: #e6efe9;
-  --muted: #12201a;
-  --muted-foreground: #9db3a8;
-  --card: #0f1b17;
-  --border: #233a31;
-  --primary: #7fd6b2;
-  --primary-foreground: #0a1410;
-  --accent: #f2b04c;
-  --ring: #7fd6b2;
-  --ok-bg: #12352a; --ok-fg: #a6e6c4;
-  --warn-bg: #3b2d0c; --warn-fg: #f3d58a;
-  --bad-bg: #4a1d19; --bad-fg: #ffc1b8;
-  --chart-a: #7fd6b2; --chart-b: #f2b04c;
+  --background: #120d14;
+  --foreground: #f0e9f1;
+  --muted: #211925;
+  --muted-foreground: #b6a6b9;
+  --card: #19121c;
+  --border: #3a2d3f;
+  --primary: #f0b2dd;
+  --primary-foreground: #2b0f25;
+  --accent: #f4b648;
+  --ring: #f0b2dd;
+  --ok-bg: #123a28; --ok-fg: #a9ebca;
+  --warn-bg: #41310a; --warn-fg: #f7da8b;
+  --bad-bg: #4c1c18; --bad-fg: #ffc4bb;
+  --chart-a: #f0b2dd; --chart-b: #f4b648;
 }
 
 @theme inline {
@@ -53,11 +53,24 @@
   --color-signal: var(--signal);
   --font-sans: var(--font-sans-src), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-mono-src), ui-monospace, monospace;
-  --font-display: var(--font-display-src), Georgia, "Times New Roman", serif;
+  --font-display: var(--font-sans-src), ui-sans-serif, system-ui, sans-serif;
 }
 
 body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); font-size: 15px; line-height: 1.55; }
-h1, h2, .font-display { font-family: var(--font-display); letter-spacing: -0.015em; }
+h1, h2, .font-display { font-family: var(--font-display); font-stretch: 112%; letter-spacing: -0.02em; }
+.sheet { background: var(--card); border: 1px solid var(--border); border-radius: 6px; }
+.cell { border: 1px solid transparent; border-radius: 4px; }
+.cell-met { background: var(--ok-bg); color: var(--ok-fg); }
+.cell-partial { background: repeating-linear-gradient(135deg, var(--warn-bg) 0 6px, color-mix(in srgb, var(--warn-bg) 60%, var(--card)) 6px 9px); color: var(--warn-fg); }
+.cell-none { border-color: var(--border); border-style: dashed; color: var(--muted-foreground); }
+button.cell { transition: transform 140ms ease-out, border-color 140ms; }
+button.cell:hover { border-color: var(--foreground); transform: translateY(-1px); }
+button.cell:active { transform: scale(0.96); }
+.cell-in { animation: cell-in 260ms cubic-bezier(.2,.8,.2,1) backwards; animation-delay: calc(var(--i, 0) * 28ms); }
+@keyframes cell-in { from { opacity: 0; transform: scale(0.82); } }
+.bar { animation: bar 500ms cubic-bezier(.2,.8,.2,1) backwards; transform-origin: left; }
+@keyframes bar { from { transform: scaleX(0); } }
+.cell-on { outline: 3px solid var(--foreground); outline-offset: -1px; }
 mark.ev { background: var(--warn-bg); color: var(--warn-fg); border-radius: 3px; padding: 0 3px; }
 .redact { background: var(--foreground); color: transparent; border-radius: 2px; user-select: none; }
 .meter { height: 8px; border-radius: 999px; background: var(--muted); overflow: hidden; }
@@ -73,14 +86,15 @@ mark.ev { background: var(--warn-bg); color: var(--warn-fg); border-radius: 3px;
 .draw { stroke-dasharray: 120; stroke-dashoffset: 120; animation: draw 250ms ease-out 100ms forwards; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } .draw { stroke-dashoffset: 0; } }
-/* app surfaces: cards with a rounded "lens edge", a pine rail, marigold only where a person must look */
-.ticket { background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--bar, var(--border)); border-radius: 14px; box-shadow: 0 1px 2px rgb(14 31 25 / 0.07); }
+/* app surfaces: ruled sheets, marigold only where a person must look */
+.ticket { background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--bar, var(--border)); border-radius: 6px; }
 .kicker { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted-foreground); }
 .skeleton { background: var(--muted); border-radius: 8px; animation: pulse 1.2s ease-in-out infinite alternate; }
 @keyframes pulse { to { opacity: 0.45; } }
 .rail { background: var(--card); }
 .dotbg { background-image: radial-gradient(var(--border) 1.2px, transparent 1.3px); background-size: 16px 16px; }
 .dotbg > * { background-color: var(--card); width: fit-content; margin-inline: auto; padding-inline: 8px; }
+.cell { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 .mk { box-shadow: inset 0 -0.35em 0 color-mix(in srgb, var(--accent) 30%, transparent); }
 .sweep { animation: rise 220ms ease-out both; }
 .print-only { display: none; }
@@ -88,7 +102,7 @@ mark.ev { background: var(--warn-bg); color: var(--warn-fg); border-radius: 3px;
 @media print {
   :root, :root.dark {
     color-scheme: light;
-    --background: #fff; --foreground: #000; --muted: #f0f3f1; --muted-foreground: #33443d; --card: #fff; --border: #97a89e; --primary: #12453a; --primary-foreground: #fff; --accent: #7a4300; --ring: #7a4300;
+    --background: #fff; --foreground: #000; --muted: #f2eff1; --muted-foreground: #43383f; --card: #fff; --border: #a89ba6; --primary: #5b1e4e; --primary-foreground: #fff; --accent: #7a4300; --ring: #7a4300;
     --ok-bg: #d3ebdd; --ok-fg: #0f4429; --warn-bg: #f6e3b4; --warn-fg: #5c3f00; --bad-bg: #f4d4d0; --bad-fg: #7d1b12;
   }
   .no-print, header, aside, nav, footer, a[href="#main"] { display: none !important; }
