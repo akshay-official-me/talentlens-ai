@@ -38,6 +38,7 @@ for (const scheme of ["light", "dark"] as const)
         await audit(page, url);
       }
       await page.goto("/app/talent/");
+      await page.getByLabel("More actions for Candidate C-01").click();
       await page.getByRole("button", { name: "Reveal and edit Candidate C-01" }).click();
       await audit(page, "candidate editor");
       await page.keyboard.press("Escape");

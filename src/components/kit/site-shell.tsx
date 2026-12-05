@@ -11,12 +11,12 @@ export function SiteShell({ name, tagline, repo, children }: { name: string; tag
           <div className="flex items-center gap-3">
             <Logo />
             <div>
-              <p className="font-display text-lg font-semibold leading-none tracking-tight">{name}</p>
+              <p className="whitespace-nowrap font-display text-lg font-semibold leading-none tracking-tight">{name}</p>
               <p className="mt-1 hidden text-xs text-muted-foreground sm:block">{tagline}</p>
             </div>
           </div>
           <nav aria-label="Site" className="flex items-center gap-2">
-            <a href={repo} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm hover:bg-muted"><IconGithub width={18} height={18} /> Source<span className="sr-only"> on GitHub (opens in a new tab)</span></a>
+            <a href={repo} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md px-3 text-sm hover:bg-muted"><IconGithub width={18} height={18} /> <span className="sr-only sm:not-sr-only">Source</span><span className="sr-only"> on GitHub (opens in a new tab)</span></a>
             <ThemeToggle />
           </nav>
         </div>

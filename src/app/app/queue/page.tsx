@@ -9,6 +9,7 @@ import { decide, roleHref } from "@/lib/actions";
 import { allowed } from "@/lib/db";
 import { queue, verdictOf } from "@/lib/derive";
 import { safeText } from "@/lib/exporter";
+import { redact } from "@/lib/redact";
 
 export default function Queue() {
   const { s } = useWorkspace();
@@ -37,10 +38,13 @@ export default function Queue() {
         </div>
       )}
       {list.length === 0 ? <div className="mt-3"><Empty title="Nothing to decide" body="Roles that need screening are not listed until the screen is run." action={<Link href="/app/roles/" className={linkCls}>All roles</Link>} /></div> : (
-        <ul className="mt-2 space-y-2">{list.map((x) => {
+        <ul className="ledger mt-2">{list.map((x) => {
           const gaps = x.r.run!.items[x.cid].filter((it) => x.r.run!.reqs.find((q) => q.id === it.reqId)!.kind === "must" && verdictOf(s, x.r, x.cid, it) !== "met").map((it) => safeText(s, x.r, x.r.run!.reqs.find((q) => q.id === it.reqId)!.label));
+          const quotes = x.r.run!.items[x.cid].filter((it) => it.quote && verdictOf(s, x.r, x.cid, it) !== "none");
+          // The line most worth a look: a partly evidenced one, otherwise the fullest quote.
+          const proof = quotes.find((it) => verdictOf(s, x.r, x.cid, it) === "partial") ?? [...quotes].sort((a, b) => b.quote.length - a.quote.length)[0];
           return (
-            <li key={key(x)}><Card className="flex flex-wrap items-center gap-2">
+            <li key={key(x)}><Card className="flex flex-wrap items-center gap-x-3 gap-y-2">
               {can && <label className="flex h-11 w-11 shrink-0 items-center justify-center"><input type="checkbox" className="h-5 w-5" checked={picked.includes(key(x))} onChange={(e) => setPicked((p) => (e.target.checked ? [...p, key(x)] : p.filter((k) => k !== key(x))))} /><span className="sr-only">Select Candidate {x.cid} for {roleName(s, x.r)}</span></label>}
               <Score value={x.score} size={48} />
               <div className="min-w-0 flex-1 basis-40">
@@ -49,6 +53,7 @@ export default function Queue() {
                 <p className="my-1"><Strip r={x.r} cid={x.cid} /></p>
                 <p className="break-words text-xs">{gaps.length ? `Must-haves not fully met: ${gaps.join("; ")}` : "All must-haves met on paper"}</p>
               </div>
+              {proof && <figure className="min-w-0 basis-full border-l border-border pl-4 md:basis-80 lg:basis-[28rem]"><figcaption className="kicker break-words">Quoted for: {safeText(s, x.r, x.r.run!.reqs.find((q) => q.id === proof.reqId)!.label)}</figcaption><blockquote className="mt-1 line-clamp-3 break-words text-sm"><mark className="ev">“{redact(proof.quote, s.people[x.cid].name)}”</mark></blockquote></figure>}
             </Card></li>
           );
         })}</ul>

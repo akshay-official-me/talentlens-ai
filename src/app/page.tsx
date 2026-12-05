@@ -3,7 +3,7 @@ import Link from "next/link";
 import { SiteShell } from "@/components/kit/site-shell";
 import { IconCheck, IconEyeOff, IconFlag, IconLock, IconScale, IconQuote } from "@/components/kit/icons";
 import { linkCls } from "@/components/kit/ui";
-import { Preview } from "@/components/landing-preview";
+import { BlindDemo, Preview, StepArt } from "@/components/landing-preview";
 
 const REPO = "https://github.com/akshay-official-me/talentlens-ai";
 const cta = "inline-flex min-h-11 items-center justify-center rounded-lg px-5 text-sm font-semibold";
@@ -33,6 +33,8 @@ export default function Landing() {
       </div>
       <Preview />
 
+      <BlindDemo />
+
       <section aria-labelledby="what-h" className="mt-16 grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
         <h2 id="what-h" className="text-3xl font-bold">What it does</h2>
         <dl className="border-t-2 border-foreground">
@@ -43,7 +45,7 @@ export default function Landing() {
       <section id="how" aria-labelledby="how-h" className="mt-16 scroll-mt-4">
         <h2 id="how-h" className="text-3xl font-bold">How it works</h2>
         <ol className="sheet mt-5 grid divide-y divide-border sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-          {STEPS.map(([t, b], i) => <li key={t} className="p-4"><p className="font-mono text-3xl font-semibold text-primary" aria-hidden>{i + 1}</p><h3 className="mt-2 font-display text-lg font-bold">{t}</h3><p className="mt-1 text-sm text-muted-foreground">{b}</p></li>)}
+          {STEPS.map(([t, b], i) => <li key={t} className="p-4"><StepArt n={i} /><p className="mt-3 font-mono text-xs font-semibold text-muted-foreground" aria-hidden>Step {i + 1}</p><h3 className="mt-1 font-display text-lg font-bold">{t}</h3><p className="mt-1 text-sm text-muted-foreground">{b}</p></li>)}
         </ol>
       </section>
 

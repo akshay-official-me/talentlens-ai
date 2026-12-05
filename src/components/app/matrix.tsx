@@ -80,8 +80,8 @@ export function Matrix({ r }: { r: Role }) {
           <table className="w-full border-collapse text-left text-sm">
             <caption className="sr-only">Each candidate against each requirement. Choose a cell to read the evidence.</caption>
             <thead><tr>
-              <th scope="col" className="sticky left-0 z-10 min-w-44 bg-card p-3 align-bottom"><span className="kicker">Candidate · score</span></th>
-              {reqs.map((q) => <th key={q.id} scope="col" className={cn("min-w-24 border-l border-t-4 border-l-border p-2 align-bottom font-medium transition-colors", sel.rid === q.id ? "border-t-primary bg-muted" : "border-t-transparent")}><span className="line-clamp-3 break-words text-xs leading-snug" title={label(q.id)}>{label(q.id)}</span><span className="kicker mt-1 block !text-[10px]">{q.kind === "must" ? "Must" : "Nice"}</span></th>)}
+              <th scope="col" className="sticky left-0 z-10 min-w-56 bg-card p-3 align-bottom"><span className="kicker">Candidate · score</span></th>
+              {reqs.map((q) => <th key={q.id} scope="col" className={cn("min-w-24 border-l border-t-4 border-l-border p-2 align-bottom font-medium transition-colors", sel.rid === q.id ? "border-t-primary bg-muted" : "border-t-transparent")}><span className="line-clamp-4 break-words text-xs leading-snug" title={label(q.id)}>{label(q.id)}</span><span className="kicker mt-1 block !text-[10px]">{q.kind === "must" ? "Must" : "Nice"}</span></th>)}
             </tr></thead>
             <tbody>{list.map((c, row) => (
               <tr key={c} className="border-t border-border">
@@ -100,9 +100,9 @@ export function Matrix({ r }: { r: Role }) {
         <div className="space-y-2 md:hidden">
           <details className="sheet px-3"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">Requirements 1 to {reqs.length}</summary><ol className="list-decimal space-y-1 pb-3 pl-5 text-sm">{reqs.map((q) => <li key={q.id} className="break-words">{label(q.id)} <span className="text-muted-foreground">({q.kind === "must" ? "must" : "nice"})</span></li>)}</ol></details>
           <ul className="space-y-2">{list.map((c, row) => (
-            <li key={c} className="sheet p-3">
+            <li key={c} className="sheet px-2 py-2">
               <Link href={`${roleHref(r.id, "candidates")}&c=${c}`} className="flex min-h-11 items-center gap-3"><span className="font-mono text-lg font-semibold">{scoreOf(s, r, c)}</span><span className="min-w-0 flex-1 break-words font-semibold">{name(c)}</span><DecisionChip d={status(c)} /></Link>
-              <div className="mt-1 grid grid-cols-6 gap-1">{reqs.map((q, i) => <span key={q.id}>{cell(c, q.id, String(i + 1), "flex h-12 w-full min-w-11 flex-col items-center justify-center gap-0.5", row, i)}</span>)}</div>
+              <div className="mt-1 grid gap-px" style={{ gridTemplateColumns: `repeat(${reqs.length <= 7 ? reqs.length : 4}, minmax(0, 1fr))` }}>{reqs.map((q, i) => <span key={q.id}>{cell(c, q.id, String(i + 1), "flex h-12 w-full min-w-11 flex-col items-center justify-center gap-0.5", row, i)}</span>)}</div>
               {pick?.cid === c && <div className="mt-3 border-t border-border pt-3" role="region" aria-label="Selected evidence">{evidence}</div>}
             </li>
           ))}</ul>

@@ -1,8 +1,8 @@
 import Link from "next/link";
 /** Small dependency-free charts drawn from app data. Fills differ by pattern as well as colour. */
-export function Fig({ title, note, children, table }: { title: string; note?: string; children: React.ReactNode; table?: { head: string[]; rows: (string | number)[][] } }) {
+export function Fig({ title, note, children, table, wide }: { wide?: boolean; title: string; note?: string; children: React.ReactNode; table?: { head: string[]; rows: (string | number)[][] } }) {
   return (
-    <figure className="ticket min-w-0 p-4 pl-5">
+    <figure className={`sheet min-w-0 p-4 sm:p-5 ${wide ? "lg:col-span-2" : ""}`}>
       <figcaption className="mb-3"><span className="block font-display text-lg font-semibold">{title}</span>{note && <span className="mt-0.5 block text-sm text-muted-foreground">{note}</span>}</figcaption>
       {children}
       {table && (
@@ -19,21 +19,21 @@ export function Fig({ title, note, children, table }: { title: string; note?: st
     </figure>
   );
 }
-const FILL = ["var(--chart-a)", "repeating-linear-gradient(135deg, var(--chart-b) 0 4px, transparent 4px 7px)", "var(--primary)"];
+const FILL = ["var(--chart-a)", "repeating-linear-gradient(135deg, var(--chart-b) 0 4px, transparent 4px 7px)", "color-mix(in srgb, var(--muted-foreground) 28%, var(--card))"];
 export function Legend({ names }: { names: string[] }) {
   return <ul className="mb-3 flex flex-wrap gap-4 text-xs text-muted-foreground">{names.map((n, i) => <li key={n} className="flex items-center gap-1.5"><span aria-hidden className="h-3 w-3 rounded-sm border border-foreground/20" style={{ background: FILL[i] }} />{n}</li>)}</ul>;
 }
 /** Horizontal stacked bars. Each row's parts follow the legend order; the total is printed at the end. */
-export function Bars({ rows, label }: { rows: { label: string; parts: number[]; fill?: string }[]; label: string }) {
+export function Bars({ rows, label, share }: { rows: { label: string; parts: number[]; fill?: string }[]; label: string; share?: boolean }) {
   const sum = (p: number[]) => p.reduce((a, b) => a + b, 0);
   const max = Math.max(1, ...rows.map((r) => sum(r.parts)));
   return (
     <ul aria-label={label} className="space-y-2.5">
       {rows.map((r, k) => (
-        <li key={k} className="grid grid-cols-[minmax(0,7rem)_1fr_2rem] items-center gap-3 text-sm sm:grid-cols-[11rem_1fr_2rem]">
-          <span className="truncate" title={r.label}>{r.label}</span>
-          <span className="flex h-3.5" aria-hidden>{r.parts.map((n, i) => n > 0 && <span key={i} className="sweep block h-3.5 first:rounded-l-sm last:rounded-r-sm" style={{ width: `${(n / max) * 100}%`, background: r.fill ?? FILL[i] }} />)}</span>
-          <span className="text-right font-mono text-xs font-semibold">{sum(r.parts)}<span className="sr-only">: {r.parts.join(", ")}</span></span>
+        <li key={k} className={share ? "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-sm lg:grid-cols-[19rem_1fr_4.5rem]" : "grid grid-cols-[minmax(0,7rem)_1fr_2rem] items-center gap-3 text-sm sm:grid-cols-[11rem_1fr_2rem]"}>
+          <span className={share ? "break-words" : "truncate"} title={r.label}>{r.label}</span>
+          <span className={share ? "order-last col-span-2 flex h-3.5 lg:order-none lg:col-span-1" : "flex h-3.5"} aria-hidden>{r.parts.map((n, i) => n > 0 && <span key={i} className="sweep block h-3.5 first:rounded-l-sm last:rounded-r-sm" style={{ width: `${(n / max) * 100}%`, background: r.fill ?? FILL[i] }} />)}</span>
+          <span className="text-right font-mono text-xs font-semibold">{share ? `${r.parts[0]}/${sum(r.parts)} met` : sum(r.parts)}<span className="sr-only">: {r.parts.join(", ")}</span></span>
         </li>
       ))}
     </ul>

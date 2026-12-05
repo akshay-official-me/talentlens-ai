@@ -44,10 +44,10 @@ export default function Analytics() {
             <Fig title="Decisions" note="Across every candidate on a live role." table={table("Decision", decisions)}><Bars label="Decisions" rows={rows(decisions)} /></Fig>
             <Fig title="Fit scores" note="How much of each role’s list is evidenced. Not a measure of a person." table={table("Score", bands)}><Bars label="Fit scores" rows={rows(bands)} /></Fig>
             {role && (
-              <Fig title="Evidence by requirement" table={{ head: ["Requirement", ...VERDICTS.map((v) => VERDICT_LABEL[v])], rows: reqs.map((x) => [x.label, ...x.parts]) }}>
+              <Fig wide title="Evidence by requirement" table={{ head: ["Requirement", ...VERDICTS.map((v) => VERDICT_LABEL[v])], rows: reqs.map((x) => [x.label, ...x.parts]) }}>
                 <Field label="Role" className="mb-3"><select value={role.id} onChange={(e) => setPick(e.target.value)} className={fieldCls}>{withRun.map((r) => <option key={r.id} value={r.id}>{roleName(s, r)}</option>)}</select></Field>
                 <Legend names={VERDICTS.map((v) => VERDICT_LABEL[v])} />
-                <Bars label="Verdicts by requirement" rows={reqs} />
+                <Bars share label="Verdicts by requirement" rows={reqs} />
               </Fig>
             )}
           </div>

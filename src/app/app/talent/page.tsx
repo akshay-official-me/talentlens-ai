@@ -88,7 +88,7 @@ export default function Talent() {
           <li key={c.id} className="min-w-0"><Card className="h-full">
             <div className="flex items-center gap-2">
               {canEdit && <label className="flex h-11 w-11 shrink-0 items-center justify-center"><input type="checkbox" className="h-5 w-5" checked={picked.includes(c.id)} onChange={(e) => setPicked((p) => (e.target.checked ? [...p, c.id] : p.filter((x) => x !== c.id)))} /><span className="sr-only">Select Candidate {c.id}</span></label>}
-              <h2 className="min-w-0 flex-1 text-lg font-bold">Candidate {c.id}</h2>{c.isSample && <SampleChip />}
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5"><h2 className="whitespace-nowrap text-lg font-bold">Candidate {c.id}</h2>{c.isSample && <SampleChip />}</div>
               {(canEdit || allowed(s, "admin")) && (
                 <details className="relative" onKeyDown={(e) => e.key === "Escape" && (e.currentTarget.open = false)}>
                   <summary aria-label={`More actions for Candidate ${c.id}`} className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-md text-xl hover:bg-muted">⋯</summary>

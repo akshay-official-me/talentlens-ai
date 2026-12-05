@@ -15,6 +15,7 @@ test("QA 4: Clear draft can be undone", async ({ page }) => {
 test("QA 6: an upload asks before replacing typed resume text", async ({ page }) => {
   await signIn(page);
   await page.goto("/app/talent/");
+  await page.getByRole("button", { name: "Add resume" }).click();
   const box = page.getByRole("textbox", { name: "Resume text" });
   const file = { name: "cv.txt", mimeType: "text/plain", buffer: Buffer.from("From the file") };
   await box.fill("Typed by hand");

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Strip } from "@/components/app/matrix";
 import { nameOf, RoleNote, roleName, SampleChip, StatusChip } from "@/components/app/parts";
 import { useAct, useWorkspace } from "@/components/app/workspace";
-import { Icon } from "@/components/kit/icons";
+import { Icon, IconTrash } from "@/components/kit/icons";
 import { Button, Card, Confirm, Empty, Field, fieldCls, linkCls, PageHeader } from "@/components/kit/ui";
 import { archiveRoles, deleteRole, roleHref, starRole } from "@/lib/actions";
 import { formatDate } from "@/lib/dates";
@@ -51,11 +51,11 @@ export default function Roles() {
         </div>
       )}
       {list.length === 0 ? <div className="mt-3"><Empty title={all.length ? "No roles match" : "No roles yet"} body={all.length ? "Try other words or statuses." : "Create a role to start screening."} action={all.length ? <Button variant="outline" onClick={() => { setQ(""); setStatus(""); }}>Clear filters</Button> : <Link href="/app/new/" className={linkCls}>Create a role</Link>} /></div> : (
-        <ul className="mt-2 space-y-2">{list.map((r) => { const name = roleName(s, r); return (
+        <ul className="ledger mt-2">{list.map((r) => { const name = roleName(s, r); return (
           <li key={r.id}><Card className="flex flex-wrap items-start gap-2" bar={r.starred ? "var(--accent)" : undefined}>
             {decide && <label className="flex h-11 w-11 shrink-0 items-center justify-center"><input type="checkbox" className="h-5 w-5" checked={picked.includes(r.id)} onChange={(e) => setPicked((p) => (e.target.checked ? [...p, r.id] : p.filter((x) => x !== r.id)))} /><span className="sr-only">Select {name}</span></label>}
             <div className="min-w-0 flex-1 basis-40">
-              <Link href={roleHref(r.id)} className="flex min-h-11 items-center break-words font-semibold underline-offset-4 hover:underline">{name}</Link>
+              <Link href={roleHref(r.id)} className="flex min-h-11 items-center break-words font-display text-lg font-bold underline-offset-4 hover:underline">{name}</Link>
               <p className="break-words text-xs text-muted-foreground">{[r.company, r.location].filter(Boolean).map((x) => safeText(s, r, x)).join(" · ")}</p>
               <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><StatusChip status={statusOf(s, r)} />{r.applicants.length} candidates · {formatDate(r.createdAt.slice(0, 10))}{r.isSample && <SampleChip />}</p>
             </div>
@@ -64,7 +64,7 @@ export default function Roles() {
             )}
             <div className="flex gap-1">
               <Button variant="ghost" disabled={!allowed(s, "edit")} aria-pressed={r.starred} aria-label={`${r.starred ? "Unstar" : "Star"} ${name}`} onClick={() => act((x) => starRole(x, r.id, !r.starred))}><Icon name="star" filled={r.starred} /></Button>
-              {allowed(s, "admin") && <Button variant="ghost" aria-label={`Delete ${name}`} onClick={() => setDeleting(r)}>Delete</Button>}
+              {allowed(s, "admin") && <Button variant="ghost" aria-label={`Delete ${name}`} onClick={() => setDeleting(r)}><IconTrash /></Button>}
             </div>
           </Card></li>
         ); })}</ul>

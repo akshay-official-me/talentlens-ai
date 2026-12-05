@@ -50,7 +50,7 @@ export default function Language() {
       </section>
       <section aria-labelledby="built-h" className="mt-6">
         <h2 id="built-h" className="text-xl">Built-in checks</h2>
-        <ul className="mt-2 grid gap-2 sm:grid-cols-2">{RULES.map((r) => <li key={r.id}><Card className="h-full"><p className="kicker">{r.category}</p><p className="mt-1 break-words text-sm">{r.why}</p><p className="mt-1 text-xs text-muted-foreground">{typeof r.fix !== "string" ? "Offers a rewrite where the sentence allows it" : r.fix ? `Suggests: “${r.fix}”` : "Advice only"}</p></Card></li>)}</ul>
+        <ul className="ledger mt-2">{RULES.map((r) => <li key={r.id} className="grid gap-x-5 gap-y-1 p-3 sm:grid-cols-[10rem_minmax(0,1fr)_15rem] sm:items-baseline"><p><mark className="ev break-words text-sm font-semibold">{r.eg}</mark><span className="kicker mt-1 block">{r.category}</span></p><p className="min-w-0 break-words text-sm">{r.why}</p><p className="min-w-0 break-words text-xs text-muted-foreground">{typeof r.fix !== "string" ? "Offers a rewrite where the sentence allows it" : r.fix ? `Suggests: “${r.fix}”` : "Advice only"}</p></li>)}</ul>
       </section>
       <Confirm open={!!removing} onClose={() => setRemoving(null)} title="Delete this phrase?" yes="Delete phrase" onYes={() => act((x) => removeRule(x, removing!.id), "Phrase deleted", true)}><p>“{removing?.phrase}” will no longer be flagged.</p></Confirm>
     </>

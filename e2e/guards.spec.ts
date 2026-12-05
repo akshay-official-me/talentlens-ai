@@ -65,12 +65,13 @@ test("hand-written text survives leaving and reloading, and over-long text is re
   await expect(page.getByRole("textbox", { name: "Word or phrase" })).toHaveValue("Half written rule");
 
   await page.goto("/app/talent/");
-  await page.getByRole("button", { name: "Reveal and edit Candidate C-01" }).click();
+  const reveal = async () => { await page.getByLabel("More actions for Candidate C-01").click(); await page.getByRole("button", { name: "Reveal and edit Candidate C-01" }).click(); };
+  await reveal();
   const resume = page.getByRole("dialog").getByRole("textbox", { name: "Resume" });
   const text = await resume.inputValue();
   await resume.fill(`${text}\nUnsaved extra line.`);
   await page.reload();
-  await page.getByRole("button", { name: "Reveal and edit Candidate C-01" }).click();
+  await reveal();
   await expect(resume).toHaveValue(/Unsaved extra line/);
 
   await open(page, "ro-1");
@@ -156,6 +157,6 @@ test("printing from the dark theme gives the whole signed report in dark text on
 test("the app's own fonts load and are used", async ({ page }) => {
   await page.goto("/");
   const used = await page.evaluate(async () => { await document.fonts.ready; return { body: getComputedStyle(document.body).fontFamily, title: getComputedStyle(document.querySelector("h1")!).fontFamily }; });
-  expect(used.body).toContain("Public Sans");
-  expect(used.title).toContain("Bricolage Grotesque");
+  expect(used.body).toContain("Archivo");
+  expect(used.title).toContain("Archivo");
 });

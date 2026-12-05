@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SAMPLE_CANDIDATES as C, SAMPLE_JOB, SAMPLE_REQS as R } from "../src/lib/sample";
 import { fitScore, keywordList, screenHeuristic, validateReqs } from "../src/lib/score";
 import { redact } from "../src/lib/redact";
-import { applyFix, findBias } from "../src/lib/bias";
+import { applyFix, findBias, RULES } from "../src/lib/bias";
 import { identityLeak, selectionTable } from "../src/lib/fairness";
 import { csvCell } from "../src/lib/exporter";
 import { buildMessages, parseLive } from "../src/lib/live";
@@ -105,6 +105,9 @@ describe("bias check on the job ad", () => {
     const fixed = applyFix(SAMPLE_JOB.text, flags.find((f) => f.ruleId === "young")!);
     expect(fixed).toContain("a collaborative team");
     expect(findBias(fixed).some((f) => f.ruleId === "young")).toBe(false);
+  });
+  it("shows an example for each built-in check that the check really catches", () => {
+    for (const r of RULES) expect(findBias(`Our ${r.eg} is welcome.`).map((x) => x.ruleId), r.id).toContain(r.id);
   });
   it("is quiet on neutral wording", () => { expect(findBias("We are hiring an analyst who writes clear SQL.")).toEqual([]); });
 });

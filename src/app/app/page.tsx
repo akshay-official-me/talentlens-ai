@@ -25,7 +25,7 @@ export default function Home() {
         <div className="min-w-0 flex-1 basis-72">
           <h1 className="kicker">Evidence matrix</h1>
           <h2 className="break-words text-2xl font-bold">{roleName(s, r)}</h2>
-          <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><StatusChip status={statusOf(s, r)} />{[r.company, r.location].filter(Boolean).map((x) => safeText(s, r, x)).join(" · ")}<span>· {r.applicants.length} candidates, {open} to decide · blind review {r.blind ? "on" : "off"}</span></p>
+          <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><StatusChip status={statusOf(s, r)} />{[r.company, r.location].filter(Boolean).map((x) => safeText(s, r, x)).join(" · ")}<span className="basis-full sm:basis-auto">{r.applicants.length} candidates, {open} to decide, blind review {r.blind ? "on" : "off"}</span></p>
         </div>
         <TourPill />
         <Link href={roleHref(r.id, "shortlist")} className="flex min-h-11 items-center rounded-md border border-foreground/30 bg-card px-4 text-sm font-semibold hover:bg-muted">Shortlist</Link>

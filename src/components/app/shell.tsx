@@ -120,10 +120,10 @@ function Inner({ children }: { children: ReactNode }) {
         <NavDrawer open={navOpen} onClose={() => setNavAt(null)}>{drawer}</NavDrawer>
           <header className="sticky top-0 z-30 flex min-h-14 items-center gap-1 border-b-2 border-foreground bg-card px-2 sm:px-4">
             <button type="button" className={cn(icon, "xl:hidden")} aria-label="Open navigation" onClick={() => setNavAt(path)}><Icon name="menu" /></button>
-            <Link href="/app/" className="flex min-h-11 items-center gap-2 pr-3"><Logo /><span className="font-display text-lg font-bold tracking-tight">TalentLens</span></Link>
+            <Link href="/app/" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 pr-1 sm:pr-3"><Logo /><span className="sr-only font-display text-lg font-bold tracking-tight min-[400px]:not-sr-only">TalentLens</span></Link>
             <nav aria-label="Main" className="hidden self-stretch xl:flex">
               {NAV.map((n) => (
-                <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined} className={cn("-mb-0.5 flex items-center gap-1.5 border-b-4 px-2.5 text-sm", active(n.href) ? "border-primary font-semibold" : "border-transparent text-muted-foreground hover:text-foreground")}>
+                <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined} className={cn("-mb-0.5 flex min-w-11 items-center justify-center gap-1.5 whitespace-nowrap border-b-4 px-2.5 text-sm", active(n.href) ? "border-primary font-semibold" : "border-transparent text-muted-foreground hover:text-foreground")}>
                   {SHORT[n.href] ?? n.label}{counts[n.href] > 0 && <span className="rounded-full bg-warn-bg px-1.5 font-mono text-[11px] text-warn-fg">{counts[n.href]}<span className="sr-only"> waiting</span></span>}
                 </Link>
               ))}

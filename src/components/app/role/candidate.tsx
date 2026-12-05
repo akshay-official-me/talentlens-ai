@@ -53,7 +53,7 @@ export function CandidateCard({ r, cid, rank, startOpen }: { r: Role; cid: strin
               <>
                 {stale && <Note tone="amber">{stale} What you see below is from the last screen; run it again to change the review.</Note>}
                 {items.some((i) => i.edited) && <Note tone="amber">The text sent to the model for this candidate was edited before sending. These findings answer the edited text, so check quotes against the resume.</Note>}
-                <ul className="space-y-3">{items.map((it) => {
+                <ul className="ledger">{items.map((it) => {
                   const q = r.run!.reqs.find((x) => x.id === it.reqId)!;
                   const label = safeText(s, r, q.label);
                   const o = overrideOf(r, cid, q.id);
@@ -61,13 +61,13 @@ export function CandidateCard({ r, cid, rank, startOpen }: { r: Role; cid: strin
                   const v = verdictOf(s, r, cid, it);
                   const locked = !canDecide || !!stale;
                   return (
-                    <li key={q.id} className="rounded-xl border border-border p-3">
+                    <li key={q.id} className="grid gap-x-5 p-3 lg:grid-cols-[minmax(0,1fr)_14rem]"><div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2"><VerdictBadge v={v} /><span className="break-words font-semibold">{label}</span><span className="kicker">{q.kind === "must" ? "Must have" : "Nice to have"}</span></div>
                       {it.quote && <p className="mt-2 break-words text-sm"><mark className="ev">“{redact(it.quote, who.name)}”</mark></p>}
                       <p className="mt-1 break-words text-xs text-muted-foreground">{safeText(s, r, it.why)}{on && v !== it.verdict ? ` The tool said “${VERDICT_LABEL[it.verdict].toLowerCase()}”; a reviewer changed it.` : ""}</p>
                       {confidenceLabel(it) && <p className="mt-1 text-xs text-muted-foreground">{confidenceLabel(it)}</p>}
                       {o?.v && !on && <p className="mt-1 text-xs text-amber">An earlier reviewer change no longer applies because the resume, requirement or evidence changed.</p>}
-                      <div className="no-print mt-2 grid gap-2 sm:grid-cols-[13rem_minmax(0,1fr)]">
+                      </div><div className="no-print mt-2 grid content-start gap-2 lg:mt-0">
                         <label className="block"><span className="kicker mb-1 block">Reviewer verdict</span>
                           <select aria-label={`Reviewer verdict for ${label}, ${name}`} disabled={locked} value={on ? o!.v : ""} onChange={(e) => act((x) => setVerdict(x, r.id, cid, q.id, (e.target.value || undefined) as Verdict | undefined), "Verdict updated", true)} className={fieldCls}>
                             <option value="">Keep the tool’s finding</option>{VERDICTS.map((x) => <option key={x} value={x}>{VERDICT_LABEL[x]}</option>)}
