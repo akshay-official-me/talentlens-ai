@@ -3,6 +3,8 @@
 **Demo project.** A resume screening workspace for small hiring teams that shows its evidence. A person makes every decision; the tool only organises evidence.
 
 - Live demo: https://talentlens-ai-cy0.pages.dev (one click opens a sample workspace; no sign-up, no key).
+
+**Source:** https://github.com/akshay-official-me/talentlens-ai
 - Everything in the sample is fictional: the agency, companies, people and resumes. The plans on the billing page are invented too; nothing is sold.
 
 ## What it does
@@ -51,3 +53,7 @@ Static output in `out/` on Cloudflare Pages (free tier). `public/_headers` sets 
 Competitor notes from public pages: [research/COMPETITORS.md](research/COMPETITORS.md). `QA.md` records independent QA reviews.
 
 MIT licence. Built by Akshay Kumar, AI engineer.
+
+## Auto-deploy
+
+Every push to `main` runs lint, tests, build and browser tests in [GitHub Actions](https://github.com/akshay-official-me/talentlens-ai/actions). If all pass, the build is deployed to https://talentlens-ai-cy0.pages.dev (Cloudflare Pages).
