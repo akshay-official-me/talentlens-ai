@@ -51,15 +51,19 @@ export function Matrix({ r }: { r: Role }) {
     const to = e.currentTarget.closest("table")?.querySelector<HTMLButtonElement>(`[data-at="${row + step[0]}-${col + step[1]}"]`);
     if (to) { e.preventDefault(); to.focus(); to.click(); }
   };
-  const cell = (cid: string, rid: string, short: string, cls: string, row: number, col: number, keys?: boolean) => {
+  const cell = (cid: string, rid: string, word: string, cls: string, row: number, col: number, keys?: boolean) => {
     const v = verdict(cid, rid), on = sel.cid === cid && sel.rid === rid;
     return (
       <button type="button" onClick={() => setPick({ cid, rid })} onKeyDown={keys ? (e) => walk(e, row, col) : undefined} data-at={keys ? `${row}-${col}` : undefined} style={{ "--i": row + col } as CSSProperties} aria-pressed={on} aria-label={`${name(cid)}, ${label(rid)}: ${VERDICT_LABEL[v]}`} className={cn(`cell cell-${v} cell-in`, on && "cell-on", cls)}>
-        <span aria-hidden className="text-base leading-none">{GLYPH[v]}</span><span aria-hidden className="text-[11px] font-medium">{short || SHORT[v]}</span>
+        <span aria-hidden className="text-base leading-none">{GLYPH[v]}</span>{word !== "-" && <span aria-hidden className="min-w-0 break-words text-[11px] font-medium leading-tight">{word || SHORT[v]}</span>}
       </button>
     );
   };
   const who = s.people[sel.cid], it = item(sel.cid, sel.rid);
+  // On a phone the matrix keeps its columns, each headed by the requirement's own words. Past seven they stop fitting, so each square names itself.
+  const short = (rid: string) => label(rid).replace(/\s*\([^)]*\)/g, "").trim();
+  const columns = reqs.length <= 7;
+  const grid = { gridTemplateColumns: `repeat(${columns ? reqs.length : 2}, minmax(0, 1fr))` };
   const evidence = (
     <div key={`${sel.cid}-${sel.rid}`} className="rise">
       <p className="kicker">Selected evidence</p>
@@ -97,13 +101,23 @@ export function Matrix({ r }: { r: Role }) {
             </tr></tfoot>
           </table>
         </div>
-        <div className="space-y-2 md:hidden">
-          <details className="sheet px-3"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">Requirements 1 to {reqs.length}</summary><ol className="list-decimal space-y-1 pb-3 pl-5 text-sm">{reqs.map((q) => <li key={q.id} className="break-words">{label(q.id)} <span className="text-muted-foreground">({q.kind === "must" ? "must" : "nice"})</span></li>)}</ol></details>
-          <ul className="space-y-2">{list.map((c, row) => (
-            <li key={c} className="sheet px-2 py-2">
-              <Link href={`${roleHref(r.id, "candidates")}&c=${c}`} className="flex min-h-11 items-center gap-3"><span className="font-mono text-lg font-semibold">{scoreOf(s, r, c)}</span><span className="min-w-0 flex-1 break-words font-semibold">{name(c)}</span><DecisionChip d={status(c)} /></Link>
-              <div className="mt-1 grid gap-px" style={{ gridTemplateColumns: `repeat(${reqs.length <= 7 ? reqs.length : 4}, minmax(0, 1fr))` }}>{reqs.map((q, i) => <span key={q.id}>{cell(c, q.id, String(i + 1), "flex h-12 w-full min-w-11 flex-col items-center justify-center gap-0.5", row, i)}</span>)}</div>
-              {pick?.cid === c && <div className="mt-3 border-t border-border pt-3" role="region" aria-label="Selected evidence">{evidence}</div>}
+        <div className="md:hidden">
+          {columns && (
+            <div className="sticky top-14 z-10 grid border-b-2 border-foreground bg-background px-px pt-2" style={grid} aria-hidden>
+              {reqs.map((q) => (
+                <span key={q.id} className={cn("flex flex-col items-center justify-end gap-1 pb-1.5", sel.rid === q.id && pick && "bg-muted")}>
+                  <span className="max-h-32 min-h-24 overflow-hidden text-[11px] font-medium leading-[1.15] [writing-mode:vertical-rl] [transform:rotate(180deg)]">{short(q.id)}</span>
+                  <span className={cn("h-1 w-5 rounded-full", q.kind === "must" ? "bg-foreground" : "bg-border")} />
+                </span>
+              ))}
+            </div>
+          )}
+          {columns && <p className="mt-1.5 text-xs text-muted-foreground">Dark tick under a name: must have. Tap a square to read the line behind it.</p>}
+          <ul className="mt-2 space-y-2">{list.map((c, row) => (
+            <li key={c} className="sheet pb-px">
+              <Link href={`${roleHref(r.id, "candidates")}&c=${c}`} className="flex min-h-11 items-center gap-3 px-2"><span className="font-mono text-lg font-semibold">{scoreOf(s, r, c)}</span><span className="min-w-0 flex-1 break-words font-semibold">{name(c)}</span><DecisionChip d={status(c)} /></Link>
+              <div className="grid" style={grid}>{reqs.map((q, i) => <span key={q.id} className="p-px">{cell(c, q.id, columns ? "-" : short(q.id), cn("flex w-full min-w-11 items-center justify-center", columns ? "h-11" : "h-full min-h-11 gap-2 px-2 py-1 text-left"), row, i)}</span>)}</div>
+              {pick?.cid === c && <div className="mx-2 mb-2 mt-3 border-t border-border pt-3" role="region" aria-label="Selected evidence">{evidence}</div>}
             </li>
           ))}</ul>
         </div>

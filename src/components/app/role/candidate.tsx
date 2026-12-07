@@ -1,15 +1,18 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { GLYPH } from "@/components/app/matrix";
 import { Guarded } from "@/components/app/guarded";
 import { LiveText } from "@/components/app/live-text";
 import { LimitedArea } from "@/components/app/limited";
 import { DECISION_LABEL, DecisionChip, nameOf, Score, VERDICT_LABEL, VerdictBadge } from "@/components/app/parts";
 import { useAct, useWorkspace } from "@/components/app/workspace";
 import { Button, Card, Confirm, fieldCls, Note } from "@/components/kit/ui";
-import { appendNotes, decide, removeApplicant, setNotes, setReason, setVerdict, setVerdictNote } from "@/lib/actions";
+import { appendNotes, decide, removeApplicant, roleHref, setNotes, setReason, setVerdict, setVerdictNote } from "@/lib/actions";
 import { useAISettings } from "@/lib/ai-settings";
+import { cn } from "@/lib/cn";
 import { allowed, MAX, STATUSES, VERDICTS } from "@/lib/db";
-import { overrideApplies, overrideOf, scoreOf, screened, staleReason, verdictOf } from "@/lib/derive";
+import { overrideApplies, overrideOf, ranked, scoreOf, screened, staleReason, verdictOf } from "@/lib/derive";
 import { safeText } from "@/lib/exporter";
 import { interviewGuide } from "@/lib/guide";
 import { readChat } from "@/lib/llm";
@@ -19,12 +22,21 @@ import { latest } from "@/lib/use-db";
 import type { LLMConfig } from "@/lib/llm";
 import { useToast } from "@/components/kit/toast";
 import { redact, redactNames } from "@/lib/redact";
-import { confidenceLabel, type Role, type Verdict } from "@/lib/types";
+import { confidenceLabel, type Role } from "@/lib/types";
 
-export function CandidateCard({ r, cid, rank, startOpen }: { r: Role; cid: string; rank: number; startOpen: boolean }) {
+export function CandidateCard({ r, cid, rank, focused }: { r: Role; cid: string; rank: number; focused: boolean }) {
   const { s } = useWorkspace();
   const act = useAct();
-  const [open, setOpen] = useState(startOpen);
+  const [open, setOpen] = useState(focused);
+  // The address names the candidate under review: open that one, close the one just left.
+  const [was, setWas] = useState(focused);
+  if (was !== focused) { setWas(focused); setOpen(focused); }
+  // Arriving from the matrix lands on this candidate, not on the top of the role. Waits for the router's own scroll.
+  useEffect(() => {
+    if (!focused) return;
+    const t = setTimeout(() => document.getElementById(cid)?.scrollIntoView({ block: "start" }), 60);
+    return () => clearTimeout(t);
+  }, [focused, cid]);
   const [removing, setRemoving] = useState(false);
   const who = s.people[cid];
   const done = screened(r, cid);
@@ -36,6 +48,9 @@ export function CandidateCard({ r, cid, rank, startOpen }: { r: Role; cid: strin
   const items = done ? r.run!.items[cid] : [];
   const met = items.filter((i) => verdictOf(s, r, cid, i) === "met").length;
   const panel = `cand-${cid}`;
+  const order = ranked(s, r);
+  const at = order.indexOf(cid);
+  const next = [...order.slice(at + 1), ...order.slice(0, at)].find((c) => (r.decisions[c]?.status ?? "undecided") === "undecided");
   return (
     <li id={cid} className="scroll-mt-20">
       <Card bar={d.status === "shortlist" ? "var(--primary)" : d.status === "undecided" ? "var(--accent)" : undefined}>
@@ -53,50 +68,50 @@ export function CandidateCard({ r, cid, rank, startOpen }: { r: Role; cid: strin
               <>
                 {stale && <Note tone="amber">{stale} What you see below is from the last screen; run it again to change the review.</Note>}
                 {items.some((i) => i.edited) && <Note tone="amber">The text sent to the model for this candidate was edited before sending. These findings answer the edited text, so check quotes against the resume.</Note>}
-                <ul className="ledger">{items.map((it) => {
-                  const q = r.run!.reqs.find((x) => x.id === it.reqId)!;
-                  const label = safeText(s, r, q.label);
-                  const o = overrideOf(r, cid, q.id);
-                  const on = overrideApplies(s, r, cid, q.id);
-                  const v = verdictOf(s, r, cid, it);
-                  const locked = !canDecide || !!stale;
-                  return (
-                    <li key={q.id} className="grid gap-x-5 p-3 lg:grid-cols-[minmax(0,1fr)_14rem]"><div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2"><VerdictBadge v={v} /><span className="break-words font-semibold">{label}</span><span className="kicker">{q.kind === "must" ? "Must have" : "Nice to have"}</span></div>
-                      {it.quote && <p className="mt-2 break-words text-sm"><mark className="ev">“{redact(it.quote, who.name)}”</mark></p>}
-                      <p className="mt-1 break-words text-xs text-muted-foreground">{safeText(s, r, it.why)}{on && v !== it.verdict ? ` The tool said “${VERDICT_LABEL[it.verdict].toLowerCase()}”; a reviewer changed it.` : ""}</p>
-                      {confidenceLabel(it) && <p className="mt-1 text-xs text-muted-foreground">{confidenceLabel(it)}</p>}
-                      {o?.v && !on && <p className="mt-1 text-xs text-amber">An earlier reviewer change no longer applies because the resume, requirement or evidence changed.</p>}
-                      </div><div className="no-print mt-2 grid content-start gap-2 lg:mt-0">
-                        <label className="block"><span className="kicker mb-1 block">Reviewer verdict</span>
-                          <select aria-label={`Reviewer verdict for ${label}, ${name}`} disabled={locked} value={on ? o!.v : ""} onChange={(e) => act((x) => setVerdict(x, r.id, cid, q.id, (e.target.value || undefined) as Verdict | undefined), "Verdict updated", true)} className={fieldCls}>
-                            <option value="">Keep the tool’s finding</option>{VERDICTS.map((x) => <option key={x} value={x}>{VERDICT_LABEL[x]}</option>)}
-                          </select></label>
+                <div>
+                  <p className="no-print mb-2 text-xs text-muted-foreground">Disagree with a finding? Pick another mark and say why. The dot sits under the tool’s own finding.</p>
+                  <ul className="ledger">{items.map((it) => {
+                    const q = r.run!.reqs.find((x) => x.id === it.reqId)!;
+                    const label = safeText(s, r, q.label);
+                    const o = overrideOf(r, cid, q.id);
+                    const on = overrideApplies(s, r, cid, q.id);
+                    const v = verdictOf(s, r, cid, it);
+                    const locked = !canDecide || !!stale;
+                    return (
+                      <li key={q.id} className="grid gap-x-5 gap-y-2 p-3 lg:grid-cols-[minmax(0,1fr)_auto]">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2"><VerdictBadge v={v} /><span className="break-words font-semibold">{label}</span><span className="kicker">{q.kind === "must" ? "Must have" : "Nice to have"}</span></div>
+                          {it.quote && <p className="mt-2 break-words text-sm"><mark className="ev">“{redact(it.quote, who.name)}”</mark></p>}
+                          <p className="mt-1 break-words text-xs text-muted-foreground">{safeText(s, r, it.why)}{on && v !== it.verdict ? ` The tool said “${VERDICT_LABEL[it.verdict].toLowerCase()}”; a reviewer changed it.` : ""}</p>
+                          {confidenceLabel(it) && <p className="mt-1 text-xs text-muted-foreground">{confidenceLabel(it)}</p>}
+                          {o?.v && !on && <p className="mt-1 text-xs text-amber">An earlier reviewer change no longer applies because the resume, requirement or evidence changed.</p>}
+                        </div>
+                        <div role="group" aria-label={`Reviewer verdict for ${label}, ${name}`} className="no-print flex gap-1 self-start">
+                          {VERDICTS.map((x) => (
+                            <button key={x} type="button" disabled={locked} aria-pressed={v === x} title={VERDICT_LABEL[x]}
+                              aria-label={`${VERDICT_LABEL[x]}${x === it.verdict ? ", the tool’s finding" : ""}`}
+                              onClick={() => { if (x !== v) act((s2) => setVerdict(s2, r.id, cid, q.id, x === it.verdict ? undefined : x), "Verdict updated", true); }}
+                              className={cn("relative flex h-11 w-11 items-center justify-center text-base disabled:cursor-not-allowed disabled:opacity-50", v === x ? `cell cell-${x} cell-on` : "rounded border border-border bg-card text-muted-foreground hover:border-foreground")}>
+                              <span aria-hidden>{GLYPH[x]}</span>
+                              {x === it.verdict && <span aria-hidden className="absolute bottom-1 h-1 w-1 rounded-full bg-current" />}
+                            </button>
+                          ))}
+                        </div>
                         {(on || !!o?.note) && (
-                          <Guarded key={String(r.blind)} r={r} label="Why you changed it" value={o?.note ?? ""}>
-                            <label className="block min-w-0"><span className="kicker mb-1 block">Why you changed it</span>
-                              <LimitedArea aria-label={`Note on ${label}, ${name}`} disabled={locked} rows={2} value={o?.note ?? ""} limit={MAX.note} onValue={(t) => act((x) => setVerdictNote(x, r.id, cid, q.id, t))} className={fieldCls} /></label>
-                          </Guarded>
+                          <div className="no-print min-w-0 lg:col-span-2">
+                            <Guarded key={String(r.blind)} r={r} label="Why you changed it" value={o?.note ?? ""}>
+                              <label className="block min-w-0"><span className="kicker mb-1 block">Why you changed it</span>
+                                <LimitedArea aria-label={`Note on ${label}, ${name}`} disabled={locked} rows={2} value={o?.note ?? ""} limit={MAX.note} onValue={(t) => act((x) => setVerdictNote(x, r.id, cid, q.id, t))} className={fieldCls} /></label>
+                            </Guarded>
+                          </div>
                         )}
-                      </div>
-                    </li>
-                  );
-                })}</ul>
+                      </li>
+                    );
+                  })}</ul>
+                </div>
               </>
             ) : <Note>Run the screen to see evidence for each requirement.</Note>}
 
-            <div>
-              <p className="kicker mb-1">Your decision</p>
-              <div role="group" aria-label={`Decision for ${name}`} className="no-print flex flex-wrap gap-2">
-                {STATUSES.map((st) => <Button key={st} variant={d.status === st ? "primary" : "outline"} aria-pressed={d.status === st} disabled={!canDecide || !done || !!stale} onClick={() => act((x) => decide(x, r.id, cid, st), `Candidate ${cid}: ${DECISION_LABEL[st].toLowerCase()}`, true)}>{DECISION_LABEL[st]}</Button>)}
-              </div>
-              <div className="mt-2">
-                <Guarded key={String(r.blind)} r={r} label="Reason" value={d.reason}>
-                  <label className="block"><span className="kicker mb-1 block">Reason (needed to shortlist or not shortlist)</span>
-                    <LimitedArea aria-label={`Reason for ${name}`} disabled={!canDecide} rows={2} value={d.reason} limit={MAX.reason} onValue={(t) => act((x) => setReason(x, r.id, cid, t))} placeholder="Job-related evidence behind your decision" className={fieldCls} /></label>
-                </Guarded>
-              </div>
-            </div>
             {done && <Interview r={r} cid={cid} name={name} canEdit={canEdit} />}
             <details>
               <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Resume{r.blind ? " (identity removed)" : ""}</summary>
@@ -104,6 +119,29 @@ export function CandidateCard({ r, cid, rank, startOpen }: { r: Role; cid: strin
               {r.blind && <p className="mt-1 text-xs text-muted-foreground">{REDACTION_NOTE} Employers, places or projects may still hint at who this is.</p>}
             </details>
             {canEdit && <Button variant="ghost" className="no-print" onClick={() => setRemoving(true)}>Remove from this role</Button>}
+
+            {/* The decision stays on screen while the evidence is being read. Last in the panel so it can stick. */}
+            <div data-dock className="decision-dock sticky bottom-[50px] z-10 -mb-4 -ml-5 -mr-4 rounded-b-md border-t-2 border-foreground bg-card py-2.5 pl-5 pr-4 [@media(max-height:480px)]:static print:static">
+              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
+                <p className="kicker">Your decision<span className="hidden sm:inline"> · {name}</span></p>
+                <span className="no-print -my-3 ml-auto flex items-center gap-4">
+                  {d.status !== "undecided" && <button type="button" className="min-h-11 min-w-11 text-xs font-semibold underline underline-offset-4 disabled:opacity-50" disabled={!canDecide || !done || !!stale} onClick={() => act((x) => decide(x, r.id, cid, "undecided"), `Candidate ${cid}: undecided`, true)}>Clear</button>}
+                  {next && <Link href={`${roleHref(r.id)}&c=${next}`} className="inline-flex min-h-11 items-center text-xs font-semibold underline underline-offset-4">Next to decide →</Link>}
+                </span>
+              </div>
+              <div className="lg:flex lg:items-start lg:gap-3">
+              <div role="group" aria-label={`Decision for ${name}`} className="no-print grid grid-cols-[1fr_1fr_1.35fr] gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
+                {STATUSES.filter((st) => st !== "undecided").map((st) => (
+                  <Button key={st} variant={d.status === st ? "primary" : "outline"} className={cn("whitespace-nowrap !px-1 !text-[13px] sm:!px-4 sm:!text-sm", d.status !== st && "!border-foreground")} aria-pressed={d.status === st} disabled={!canDecide || !done || !!stale} onClick={() => act((x) => decide(x, r.id, cid, st), `Candidate ${cid}: ${DECISION_LABEL[st].toLowerCase()}`, true)}>{DECISION_LABEL[st]}</Button>
+                ))}
+              </div>
+              <div className="mt-2 min-w-0 flex-1 lg:mt-0">
+                <Guarded key={String(r.blind)} r={r} label="Reason" value={d.reason}>
+                  <LimitedArea aria-label={`Reason for ${name}`} disabled={!canDecide} rows={1} value={d.reason} limit={MAX.reason} onValue={(t) => act((x) => setReason(x, r.id, cid, t))} placeholder="Reason, needed to shortlist or not" className={`${fieldCls} reason-field`} />
+                </Guarded>
+              </div>
+              </div>
+            </div>
           </div>
         )}
       </Card>

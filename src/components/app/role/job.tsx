@@ -1,4 +1,6 @@
 "use client";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { BiasPanel } from "@/components/app/bias-panel";
 import { Guarded } from "@/components/app/guarded";
 import { LimitedInput } from "@/components/app/limited";
@@ -6,8 +8,8 @@ import { LongText } from "@/components/app/long-text";
 import { RoleNote } from "@/components/app/parts";
 import { ReqEditor } from "@/components/app/req-editor";
 import { useAct, useWorkspace } from "@/components/app/workspace";
-import { Card, Field, fieldCls, Note } from "@/components/kit/ui";
-import { editRole, fixWording, setJob, setReqs, type Details } from "@/lib/actions";
+import { Button, Card, Confirm, Field, fieldCls, Note } from "@/components/kit/ui";
+import { deleteRole, editRole, fixWording, setJob, setReqs, type Details } from "@/lib/actions";
 import { allowed, MAX } from "@/lib/db";
 import { useUnsaved } from "@/lib/use-db";
 import type { Role } from "@/lib/types";
@@ -17,6 +19,8 @@ export function Job({ r }: { r: Role }) {
   const { s } = useWorkspace();
   const act = useAct();
   const unsaved = useUnsaved();
+  const router = useRouter();
+  const [deleting, setDeleting] = useState(false);
   const locked = !allowed(s, "edit") || r.archived;
   return (
     <>
@@ -43,6 +47,13 @@ export function Job({ r }: { r: Role }) {
         </div>
         <div className="min-w-0"><BiasPanel text={r.jobText} rules={s.rules} disabled={locked} onFix={(f) => act((x) => fixWording(x, r.id, f), "Wording changed", true)} /></div>
       </div>
+      {allowed(s, "admin") && (
+        <div className="no-print mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+          <p className="min-w-0 flex-1 basis-64 text-sm text-muted-foreground">Deleting removes the job ad, requirements, screen, decisions and notes. Candidates stay in the pool.</p>
+          <Button variant="ghost" className="text-signal" onClick={() => setDeleting(true)}>Delete this role…</Button>
+        </div>
+      )}
+      <Confirm open={deleting} onClose={() => setDeleting(false)} title="Delete this role?" yes="Delete role" onYes={() => { if (act((x) => deleteRole(x, r.id), "Role deleted", true)) router.replace("/app/roles/"); }}><p>The job ad, requirements, screen, decisions, reasons and interview notes go. Candidates stay in the pool.</p></Confirm>
     </>
   );
 }

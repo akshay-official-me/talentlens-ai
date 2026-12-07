@@ -23,7 +23,7 @@ export default function SignIn() {
   return (
     <SiteShell name="TalentLens AI" tagline="Resume screening that shows its evidence" repo="https://github.com/akshay-official-me/talentlens-ai">
       <div className="mx-auto max-w-xl">
-        <h1 className="text-4xl">Sign in to the <span className="mk">demo workspace</span></h1>
+        <h1 className="text-4xl">Sign in to the demo workspace</h1>
         <Note className="mt-4">This is a demo with no accounts server and no passwords. Everything, including a profile you create, stays in this browser. The sample agency, Harbourline Talent, its clients and every candidate are fictional.</Note>
         {!s ? <div className="mt-5 space-y-3"><Skeleton className="h-12" /><Skeleton className="h-40" /></div> : <>
           {me(s) && <p className="mt-4 text-sm">You are signed in as <b>{me(s)!.name}</b>. <Link href="/app/" className={linkCls}>Open the workspace</Link></p>}

@@ -33,7 +33,7 @@ export function Candidates({ r, screening }: { r: Role; screening: Screening }) 
         <Card bar={stale && r.applicants.length ? "var(--accent)" : "var(--primary)"}>
           <p className="text-sm" role="status">{!r.applicants.length ? "Add candidates to screen them against this role." : stale || `Screen is current. ${r.run!.engine.label}.`}</p>
           <div className="no-print mt-2 flex flex-wrap items-center gap-2">
-            {!p && <Button id="run-screen" onClick={screening.run} disabled={!canEdit || !r.applicants.length}>{r.run ? "Screen again" : "Run the screen"}</Button>}
+            {!p && <Button id="run-screen" variant={stale || !r.run ? "primary" : "outline"} onClick={screening.run} disabled={!canEdit || !r.applicants.length}>{r.run ? "Screen again" : "Run the screen"}</Button>}
             {p && <><span role="status" className="text-sm">Asking the model: candidate {p.done + 1} of {p.total}</span><Button variant="outline" onClick={screening.cancel}>Cancel</Button></>}
             {canEdit && <Button variant="outline" disabled={!!p} onClick={() => { setPicked([]); setAdding(true); }}>Add candidates</Button>}
           </div>
@@ -44,7 +44,7 @@ export function Candidates({ r, screening }: { r: Role; screening: Screening }) 
         {r.applicants.length === 0 ? <Empty title="No candidates yet" body="Pick people from the pool, or add a new resume." action={canEdit ? <><Button onClick={() => setAdding(true)}>Add candidates</Button><Link href="/app/talent/" className={linkCls}>Open the pool</Link></> : undefined} /> : (
           <>
             <h2 className="sr-only">Candidates, strongest evidence first</h2>
-            <ul className="space-y-3">{list.map((cid, i) => <CandidateCard key={cid} r={r} cid={cid} rank={i + 1} startOpen={focus === cid} />)}</ul>
+            <ul className="space-y-3">{list.map((cid, i) => <CandidateCard key={cid} r={r} cid={cid} rank={i + 1} focused={focus === cid} />)}</ul>
           </>
         )}
       </div>

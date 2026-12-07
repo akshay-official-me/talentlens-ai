@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { roleName, SampleChip, StatusChip, RoleNote } from "@/components/app/parts";
 import { Candidates } from "@/components/app/role/candidates";
@@ -12,7 +12,7 @@ import { useScreen } from "@/components/app/use-screen";
 import { useAct, useWorkspace } from "@/components/app/workspace";
 import { Icon } from "@/components/kit/icons";
 import { Button, Confirm, Empty, linkCls, Note } from "@/components/kit/ui";
-import { archiveRoles, deleteRole, roleHref, starRole } from "@/lib/actions";
+import { archiveRoles, roleHref, starRole } from "@/lib/actions";
 import { cn } from "@/lib/cn";
 import { allowed } from "@/lib/db";
 import { statusOf } from "@/lib/derive";
@@ -33,9 +33,8 @@ export default function RolePage() {
 function RoleView({ r, tab }: { r: Role; tab: (typeof TABS)[number][0] }) {
   const { s } = useWorkspace();
   const act = useAct();
-  const router = useRouter();
   const screening = useScreen(r.id);
-  const [asking, setAsking] = useState<"archive" | "delete" | null>(null);
+  const [asking, setAsking] = useState<"archive" | null>(null);
   const name = roleName(s, r);
   return (
     <>
@@ -49,7 +48,6 @@ function RoleView({ r, tab }: { r: Role; tab: (typeof TABS)[number][0] }) {
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" disabled={!allowed(s, "edit")} aria-pressed={r.starred} aria-label={r.starred ? "Unstar role" : "Star role"} onClick={() => act((x) => starRole(x, r.id, !r.starred))}><Icon name="star" filled={r.starred} /></Button>
             {allowed(s, "decide") && <Button variant="outline" onClick={() => (r.archived || !r.signoff ? act((x) => archiveRoles(x, [r.id], !r.archived), r.archived ? "Restored" : "Archived", true) : setAsking("archive"))}><Icon name="archive" />{r.archived ? "Restore" : "Archive"}</Button>}
-            {allowed(s, "admin") && <Button variant="ghost" onClick={() => setAsking("delete")}>Delete</Button>}
           </div>
         </div>
         {r.archived && <Note tone="amber" className="mb-3">Archived roles are read-only. Restore it to change it; a restored role needs a fresh sign-off.</Note>}
@@ -65,7 +63,6 @@ function RoleView({ r, tab }: { r: Role; tab: (typeof TABS)[number][0] }) {
       {tab === "shortlist" && <Shortlist r={r} />}
       <PrintReport r={r} />
       <Confirm open={asking === "archive"} onClose={() => setAsking(null)} title="Archive a signed-off role?" yes="Archive" onYes={() => act((x) => archiveRoles(x, [r.id], true), "Archived", true)}><p>Archiving withdraws the sign-off for good. Restoring it, or undoing, needs a fresh sign-off.</p></Confirm>
-      <Confirm open={asking === "delete"} onClose={() => setAsking(null)} title="Delete this role?" yes="Delete role" onYes={() => { if (act((x) => deleteRole(x, r.id), "Role deleted", true)) router.replace("/app/roles/"); }}><p>The job ad, requirements, screen, decisions, reasons and interview notes go. Candidates stay in the pool.</p></Confirm>
     </>
   );
 }
