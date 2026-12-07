@@ -127,6 +127,13 @@ input[type="radio"] { accent-color: var(--primary); }
 .decision-dock { box-shadow: 0 -10px 18px -16px color-mix(in srgb, var(--foreground) 55%, transparent); }
 textarea.reason-field { field-sizing: content; min-height: 2.75rem; max-height: 8rem; }
 body:has([data-dock]) [aria-label="Messages"] { bottom: 13.5rem; }
+/* Keyboard focus scrolls clear of the dock instead of landing underneath it. */
+@media (min-height: 481px) {
+  html:has([data-dock]) { scroll-padding-bottom: 14rem; }
+}
+@media (min-height: 481px) and (min-width: 1024px) {
+  html:has([data-dock]) { scroll-padding-bottom: 11rem; }
+}
 
 @media print {
   :root, :root.dark {
